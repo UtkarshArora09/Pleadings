@@ -3,12 +3,11 @@
 import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { validateSafeReturnUrl } from '@/lib/security/sanitize';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnUrl = validateSafeReturnUrl(searchParams.get('returnUrl'), '/admin');
+  const returnUrl = searchParams.get('returnUrl') || '/admin';
 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,46 +46,39 @@ function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md bg-[#12151E] border border-white/10 rounded-sm shadow-2xl p-8 relative overflow-hidden backdrop-blur-xl">
-      {/* Top Gold Accent Strip */}
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#E50914] via-[#D4AF37] to-[#E50914]" />
+    <div style={{ maxWidth: '420px', width: '100%', backgroundColor: '#12151E', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '6px', padding: '36px', position: 'relative', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)' }}>
+      {/* Accent Strip */}
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, #E50914, #D4AF37, #E50914)' }} />
 
-      {/* Header / Brand */}
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center gap-1 bg-[#E50914] text-white text-[10px] font-black uppercase tracking-[0.25em] px-2.5 py-0.5 rounded-xs mb-3 shadow-md">
+      <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#E50914', color: '#fff', fontSize: '10px', fontWeight: 900, letterSpacing: '0.2em', textTransform: 'uppercase', padding: '3px 10px', borderRadius: '2px', marginBottom: '14px', fontFamily: 'ui-monospace, monospace' }}>
           <span>PLEADINGS</span>
-          <span className="font-sans font-normal opacity-80">SECURITY GATE</span>
+          <span style={{ opacity: 0.8 }}>SECURITY GATE</span>
         </div>
 
-        <h1 className="font-anton text-2xl sm:text-3xl text-white uppercase tracking-wider mb-2">
+        <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 8px 0', fontFamily: 'ui-monospace, monospace' }}>
           Editorial Studio Access
         </h1>
-        <p className="text-xs text-[#a9a49a] leading-relaxed max-w-xs mx-auto">
+        <p style={{ fontSize: '13px', color: '#a9a49a', margin: 0, lineHeight: 1.5 }}>
           Restricted to authorized legal editors. Enter your Master Passkey to manage court cases.
         </p>
       </div>
 
-      {/* Error Alert */}
       {error && (
-        <div
-          role="alert"
-          className="mb-6 p-3 bg-red-950/60 border border-red-500/50 rounded-xs text-xs text-red-200 flex items-center gap-2 animate-fadeIn"
-        >
-          <span className="text-red-400 font-bold text-sm">!</span>
-          <span>{error}</span>
+        <div style={{ marginBottom: '20px', padding: '12px', backgroundColor: 'rgba(180, 20, 20, 0.25)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '4px', fontSize: '13px', color: '#fca5a5' }}>
+          {error}
         </div>
       )}
 
-      {/* Login Form */}
-      <form onSubmit={handleLogin} className="space-y-5">
+      <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
         <div>
           <label
             htmlFor="admin-master-key"
-            className="block text-[11px] font-mono font-semibold uppercase tracking-wider text-[#D4AF37] mb-2"
+            style={{ display: 'block', fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#D4AF37', marginBottom: '8px' }}
           >
             Master Passkey / PIN
           </label>
-          <div className="relative">
+          <div style={{ position: 'relative' }}>
             <input
               id="admin-master-key"
               type={showPassword ? 'text' : 'password'}
@@ -95,13 +87,12 @@ function LoginForm() {
               placeholder="Enter Admin Key..."
               autoComplete="current-password"
               autoFocus
-              className="w-full bg-[#0A0C10] border border-white/15 focus:border-[#D4AF37] text-sm text-[#F3EFE6] px-4 py-3 pr-16 rounded-xs focus:outline-none transition-all placeholder:text-[#a9a49a]/40 font-mono"
+              style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0A0C10', border: '1px solid rgba(255,255,255,0.15)', color: '#F3EFE6', fontSize: '14px', padding: '12px 14px', paddingRight: '50px', borderRadius: '4px', outline: 'none', fontFamily: 'ui-monospace, monospace' }}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? 'Hide passkey' : 'Show passkey'}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#a9a49a] hover:text-white transition-colors cursor-pointer px-1.5 py-1"
+              style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#a9a49a', fontSize: '12px', cursor: 'pointer' }}
             >
               {showPassword ? 'Hide' : 'Show'}
             </button>
@@ -111,42 +102,25 @@ function LoginForm() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full py-3 bg-[#D4AF37] hover:bg-[#bfa035] text-[#0A0C10] font-bold text-xs uppercase tracking-widest rounded-xs transition-all shadow-xl hover:shadow-2xl disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+          style={{ width: '100%', padding: '12px', backgroundColor: '#D4AF37', border: 'none', borderRadius: '4px', color: '#0E1016', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', cursor: isLoading ? 'not-allowed' : 'pointer', opacity: isLoading ? 0.7 : 1, fontFamily: 'ui-monospace, monospace' }}
         >
-          {isLoading ? (
-            <>
-              <div className="w-4 h-4 border-2 border-[#0A0C10] border-t-transparent rounded-full animate-spin" />
-              <span>Verifying Authority...</span>
-            </>
-          ) : (
-            <span>Authenticate &amp; Enter</span>
-          )}
+          {isLoading ? 'Verifying...' : 'Unlock CMS Studio →'}
         </button>
-      </form>
 
-      {/* Footer Security Notice */}
-      <div className="mt-8 pt-6 border-t border-white/10 text-center text-[10px] text-[#8c887e] font-mono space-y-2">
-        <p className="flex items-center justify-center gap-1 text-[#a9a49a]/70">
-          <span>HMAC-Signed HttpOnly Session · Rate-Limited Gate</span>
-        </p>
-        <div>
-          <Link href="/" className="hover:text-[#D4AF37] transition-colors underline">
-            ← Return to Public Homepage
+        <div style={{ textAlign: 'center', marginTop: '8px' }}>
+          <Link href="/" style={{ fontSize: '12px', color: '#a9a49a', textDecoration: 'none' }}>
+            ← Return to Pleadings Live Site
           </Link>
         </div>
-      </div>
+      </form>
     </div>
   );
 }
 
 export default function AdminLoginPage() {
   return (
-    <div className="min-h-screen bg-[#0A0C10] flex items-center justify-center p-4 relative">
-      {/* Background ambient lighting */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(212,175,55,0.06),transparent_60%)] pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_80%,rgba(229,9,20,0.04),transparent_50%)] pointer-events-none" />
-
-      <Suspense fallback={<div className="text-xs font-mono text-[#D4AF37]">Loading Authentication Gate...</div>}>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+      <Suspense fallback={<div style={{ color: '#D4AF37' }}>Loading Security Gate...</div>}>
         <LoginForm />
       </Suspense>
     </div>

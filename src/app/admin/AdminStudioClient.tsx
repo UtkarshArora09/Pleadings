@@ -1,0 +1,1177 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import type { CaseRecord, VerificationReport } from '../../lib/types';
+import { CATEGORIES } from '../../lib/types';
+import { showToast } from '../../components/Toast';
+import CategoryArt from '../../components/CategoryArt';
+
+interface AdminStudioClientProps {
+  initialCases: CaseRecord[];
+}
+
+export default function AdminStudioClient({ initialCases }: AdminStudioClientProps) {
+  const [cases, setCases] = useState<CaseRecord[]>(initialCases);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+
+  // Filter & Search states
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Form states
+  const [formData, setFormData] = useState<Partial<CaseRecord>>({
+    s: '',
+    t: '',
+    c: 'Constitutional Law',
+    y: new Date().getFullYear(),
+    d: '',
+    n: '',
+    b: 'Supreme Court of India',
+    o: '',
+    l: '',
+    k: '',
+    src: '',
+    catalog_blurb: '',
+    sum: '',
+    w: '',
+    r: '',
+    i: '',
+    x: [],
+    reviewing_advocate: '',
+    bar_enrolment_number: '',
+    status: 'draft',
+    img: '',
+    img2: '',
+    cap: '',
+  });
+
+  const [deepDives, setDeepDives] = useState<Array<[string, string]>>([
+    ['', ''],
+    ['', ''],
+    ['', ''],
+  ]);
+
+  const [timeline, setTimeline] = useState<{ year: number; event: string }[]>([]);
+
+  // OCR state
+  const [isExtracting, setIsExtracting] = useState(false);
+  const [extractError, setExtractError] = useState<string | null>(null);
+  const [verificationReport, setVerificationReport] = useState<VerificationReport | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [isUploadingImg, setIsUploadingImg] = useState(false);
+  const [isUploadingImg2, setIsUploadingImg2] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Statistics
+  const totalCases = cases.length;
+  const publishedCases = cases.filter((c) => c.status === 'published').length;
+  const draftCases = totalCases - publishedCases;
+  const totalViews = cases.reduce((acc, c) => acc + (typeof c.views === 'number' ? c.views : 0), 0);
+
+  async function refreshCases() {
+    setIsRefreshing(true);
+    try {
+      const res = await fetch('/api/admin/cases', { cache: 'no-store' });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setCases(json.data);
+        showToast('Cases refreshed with latest views');
+      }
+    } catch {
+      showToast('Refresh failed');
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
+  async function handleTogglePublish(c: CaseRecord) {
+    const isPub = c.status === 'published';
+    const nextStatus = isPub ? 'draft' : 'published';
+    try {
+      setCases((prev) =>
+        prev.map((item) => (item.s === c.s ? { ...item, status: nextStatus } : item))
+      );
+      if (selectedSlug === c.s) {
+        setFormData((prev) => ({ ...prev, status: nextStatus }));
+      }
+
+      const res = await fetch(`/api/admin/cases/${encodeURIComponent(c.s)}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          publish: !isPub,
+          reviewed_by: c.reviewing_advocate || 'Admin Studio',
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to toggle status');
+      showToast(isPub ? `"${c.t}" moved to drafts` : `"${c.t}" published live!`);
+    } catch (err: any) {
+      setCases((prev) =>
+        prev.map((item) => (item.s === c.s ? { ...item, status: c.status } : item))
+      );
+      alert(err.message || 'Status update failed');
+    }
+  }
+
+  // Filtered cases
+  const filteredCases = cases.filter((c) => {
+    const matchesStatus =
+      filterStatus === 'ALL' ||
+      (filterStatus === 'PUBLISHED' && c.status === 'published') ||
+      (filterStatus === 'DRAFT' && c.status !== 'published');
+
+    const q = searchQuery.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      c.t.toLowerCase().includes(q) ||
+      (c.n && c.n.toLowerCase().includes(q)) ||
+      (c.c && c.c.toLowerCase().includes(q)) ||
+      String(c.y).includes(q);
+
+    return matchesStatus && matchesSearch;
+  });
+
+  async function handleImageUpload(file: File, target: 'img' | 'img2') {
+    if (target === 'img') setIsUploadingImg(true);
+    else setIsUploadingImg2(true);
+
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('slug', formData.s || 'case');
+      fd.append('type', target);
+
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || 'Failed to upload image');
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        [target]: json.url,
+      }));
+      showToast(`${target === 'img' ? 'Cover' : 'Exhibit'} image uploaded successfully!`);
+    } catch (err: any) {
+      alert(err.message || 'Image upload error');
+    } finally {
+      if (target === 'img') setIsUploadingImg(false);
+      else setIsUploadingImg2(false);
+    }
+  }
+
+  function handleDeepDiveChange(index: number, part: 0 | 1, val: string) {
+    const updated = [...deepDives] as Array<[string, string]>;
+    updated[index][part] = val;
+    setDeepDives(updated);
+    setFormData((prev) => ({
+      ...prev,
+      x: updated.filter(([h, t]) => h.trim() || t.trim()),
+    }));
+  }
+
+  function handleSelectCase(c: CaseRecord) {
+    setSelectedSlug(c.s);
+    setFormData({ ...c });
+    const xList = c.x || [];
+    setDeepDives([
+      [xList[0]?.[0] || '', xList[0]?.[1] || ''],
+      [xList[1]?.[0] || '', xList[1]?.[1] || ''],
+      [xList[2]?.[0] || '', xList[2]?.[1] || ''],
+    ]);
+    setTimeline(c.timeline || []);
+    setVerificationReport(c.report || null);
+
+    const el = document.getElementById('case-editor-form');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    showToast(`Loaded "${c.t || c.s}" into editor`);
+  }
+
+  function handleReset() {
+    setSelectedSlug(null);
+    setTimeline([]);
+    setFormData({
+      s: '',
+      t: '',
+      c: 'Constitutional Law',
+      y: new Date().getFullYear(),
+      d: '',
+      n: '',
+      b: 'Supreme Court of India',
+      o: '',
+      l: '',
+      k: '',
+      src: '',
+      catalog_blurb: '',
+      sum: '',
+      w: '',
+      r: '',
+      i: '',
+      x: [],
+      reviewing_advocate: '',
+      bar_enrolment_number: '',
+      status: 'draft',
+      img: '',
+      img2: '',
+      cap: '',
+    });
+    setDeepDives([
+      ['', ''],
+      ['', ''],
+      ['', ''],
+    ]);
+    setVerificationReport(null);
+  }
+
+  async function handlePdfUpload(file: File) {
+    setIsExtracting(true);
+    setExtractError(null);
+    setVerificationReport(null);
+
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+
+      const res = await fetch('/api/admin/extract', {
+        method: 'POST',
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || 'Failed to extract judgment text');
+      }
+
+      const rawRec = json.record || {};
+      const rec: CaseRecord = {
+        s: rawRec.s || `case-${Date.now()}`,
+        t: rawRec.t || 'Extracted Case',
+        c: rawRec.c || 'Constitutional Law',
+        y: Number(rawRec.y) || new Date().getFullYear(),
+        d: rawRec.d || '',
+        n: rawRec.n || '',
+        b: rawRec.b || 'Supreme Court of India',
+        o: rawRec.o || '',
+        l: rawRec.l || '',
+        k: rawRec.k || '',
+        sum: rawRec.sum || '',
+        w: rawRec.w || '',
+        r: rawRec.r || '',
+        i: rawRec.i || '',
+        catalog_blurb: rawRec.catalog_blurb || rawRec.sum || '',
+        x: Array.isArray(rawRec.x) ? rawRec.x : [],
+        timeline: Array.isArray(rawRec.timeline) ? rawRec.timeline : [],
+        status: 'draft',
+        img: rawRec.img || '',
+        img2: rawRec.img2 || '',
+        cap: rawRec.cap || '',
+        reviewing_advocate: rawRec.reviewing_advocate || '',
+        bar_enrolment_number: rawRec.bar_enrolment_number || '',
+      };
+      setFormData(rec);
+      setVerificationReport(json.report || null);
+      setSelectedSlug(null);
+
+      const xList = rec.x || [];
+      setDeepDives([
+        [xList[0]?.[0] || '', xList[0]?.[1] || ''],
+        [xList[1]?.[0] || '', xList[1]?.[1] || ''],
+        [xList[2]?.[0] || '', xList[2]?.[1] || ''],
+      ]);
+      setTimeline(rec.timeline || []);
+
+      showToast('PDF extracted and verified successfully! Review details below.');
+      const el = document.getElementById('case-editor-form');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    } catch (err: any) {
+      setExtractError(err.message || 'Error processing PDF');
+    } finally {
+      setIsExtracting(false);
+    }
+  }
+
+  async function handleSave() {
+    if (!formData.t || !formData.c) {
+      alert('Case title and category are required.');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const activeX = deepDives.filter(([h, t]) => h.trim() || t.trim());
+      const validTimeline = timeline.filter((item) => item.year && item.event.trim());
+      const payload: Partial<CaseRecord> = {
+        ...formData,
+        x: activeX,
+        timeline: validTimeline.length > 0 ? validTimeline : undefined,
+        report: verificationReport || formData.report,
+      };
+
+      const url = selectedSlug ? `/api/admin/cases/${selectedSlug}` : '/api/admin/cases';
+      const method = selectedSlug ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || 'Failed to save case');
+      }
+
+      const saved: CaseRecord = json.data;
+      setCases((prev) => {
+        const idx = prev.findIndex((c) => c.s === saved.s);
+        if (idx !== -1) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [saved, ...prev];
+      });
+
+      setSelectedSlug(saved.s);
+      showToast('Case saved successfully!');
+    } catch (err: any) {
+      alert(err.message || 'Error saving case');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handlePublish() {
+    if (!selectedSlug) {
+      alert('Please save the case as a draft first before publishing.');
+      return;
+    }
+
+    const advocate = formData.reviewing_advocate || prompt('Enter Reviewing Advocate name:');
+    if (!advocate) return;
+
+    setIsPublishing(true);
+    try {
+      const res = await fetch(`/api/admin/cases/${selectedSlug}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reviewed_by: advocate }),
+      });
+
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || 'Failed to publish');
+      }
+
+      const published: CaseRecord = json.data;
+      setFormData((prev) => ({ ...prev, status: 'published', reviewing_advocate: advocate }));
+      setCases((prev) => prev.map((c) => (c.s === published.s ? published : c)));
+      showToast('Case published to live catalog!');
+    } catch (err: any) {
+      alert(err.message || 'Failed to publish');
+    } finally {
+      setIsPublishing(false);
+    }
+  }
+
+  async function handleDelete(slug: string) {
+    if (!confirm('Are you sure you want to delete this case?')) return;
+
+    try {
+      const res = await fetch(`/api/admin/cases/${slug}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to delete');
+
+      setCases((prev) => prev.filter((c) => c.s !== slug));
+      if (selectedSlug === slug) handleReset();
+      showToast('Case deleted');
+    } catch (err: any) {
+      alert(err.message || 'Error deleting case');
+    }
+  }
+
+  function handleCopyJson() {
+    navigator.clipboard.writeText(JSON.stringify(cases, null, 2)).then(() => {
+      showToast('All case records copied to clipboard as JSON');
+    });
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+      {/* 1. Metrics Ribbon */}
+      <div className="adm-stats">
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">Total Ingested Cases</span>
+          <span className="adm-stat-val gold">{totalCases}</span>
+        </div>
+        <div className="adm-stat-card" style={{ borderColor: 'rgba(212, 175, 55, 0.35)' }}>
+          <span className="adm-stat-label" style={{ color: '#D4AF37' }}>Total Case Views</span>
+          <span className="adm-stat-val gold">
+            {totalViews >= 1000 ? `${(totalViews / 1000).toFixed(1)}k` : totalViews}
+          </span>
+          <span style={{ fontSize: '11px', color: '#a9a49a', marginTop: '2px', display: 'block' }}>
+            {totalViews.toLocaleString()} reads recorded
+          </span>
+        </div>
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">Published to Public</span>
+          <span className="adm-stat-val emerald">{publishedCases}</span>
+        </div>
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">Drafts in Editorial Review</span>
+          <span className="adm-stat-val" style={{ color: '#fbbf24' }}>{draftCases}</span>
+        </div>
+      </div>
+
+      {/* 2. PDF Judgment Dropzone */}
+      <div className="adm-panel" style={{ padding: '24px' }}>
+        <div
+          className="adm-dropzone"
+          onClick={() => {
+            const input = document.getElementById('admin-pdf-input');
+            if (input) input.click();
+          }}
+        >
+          <input
+            id="admin-pdf-input"
+            type="file"
+            accept=".pdf"
+            disabled={isExtracting}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handlePdfUpload(f);
+            }}
+            style={{ display: 'none' }}
+          />
+
+          <div style={{ maxWidth: '500px', margin: '0 auto', pointerEvents: 'none' }}>
+            <div style={{ width: '48px', height: '48px', margin: '0 auto 12px', color: '#D4AF37' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" style={{ width: '100%', height: '100%' }}>
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="12" y1="18" x2="12" y2="12" />
+                <line x1="9" y1="15" x2="15" y2="15" />
+              </svg>
+            </div>
+            <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#ffffff', margin: '0 0 6px 0', fontFamily: 'ui-monospace, monospace' }}>
+              {isExtracting ? 'Analyzing PDF & Verifying Quotes…' : 'Drop Supreme Court PDF Judgment Here'}
+            </h3>
+            <p style={{ fontSize: '13px', color: '#a9a49a', margin: 0, lineHeight: 1.5 }}>
+              {isExtracting
+                ? 'Parsing verbatim legal record, checking citations against source text…'
+                : 'Auto-extracts verified 60s summary, 3 acts, deep dives, catalog blurb & citations.'}
+            </p>
+          </div>
+        </div>
+
+        {extractError && (
+          <div style={{ marginTop: '16px', padding: '14px', backgroundColor: 'rgba(180, 20, 20, 0.25)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '6px', fontSize: '13px', color: '#fca5a5' }}>
+            {extractError}
+          </div>
+        )}
+
+        {verificationReport && (
+          <div style={{ marginTop: '16px', padding: '16px 20px', backgroundColor: (verificationReport.score ?? 0) >= 80 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)', border: `1px solid ${(verificationReport.score ?? 0) >= 80 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`, borderRadius: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: (verificationReport.score ?? 0) >= 80 ? '#34d399' : '#fbbf24' }}>
+                Evidence Verification Score: {verificationReport.score ?? 100}%
+              </span>
+              <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: '#a9a49a' }}>
+                {verificationReport.verifiedQuotes ?? 0} / {verificationReport.totalQuotes ?? 0} verbatim quotes verified
+              </span>
+            </div>
+            {verificationReport.unverifiedQuotes && verificationReport.unverifiedQuotes.length > 0 && (
+              <div style={{ marginTop: '8px', fontSize: '12px', color: '#fcd34d' }}>
+                <p style={{ margin: '0 0 4px 0', fontWeight: 600 }}>Unverified phrases flagged for editorial review:</p>
+                <ul style={{ margin: 0, paddingLeft: '20px' }}>
+                  {verificationReport.unverifiedQuotes.map((uq: string, idx: number) => (
+                    <li key={idx} style={{ fontFamily: 'ui-monospace, monospace', fontSize: '11px' }}>
+                      &ldquo;{uq}&rdquo;
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 3. Case Record Editor Form */}
+      <div id="case-editor-form" className="adm-panel">
+        <div className="adm-panel-header">
+          <div>
+            <div style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: '#D4AF37', marginBottom: '4px' }}>
+              {selectedSlug ? 'Editing Case Record' : 'Compose New Case Record'}
+            </div>
+            <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              {formData.t || 'Untitled Supreme Court Judgment'}
+            </h2>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span className={`adm-pill ${formData.status === 'published' ? 'adm-pill-pub' : 'adm-pill-draft'}`}>
+              ● {formData.status || 'draft'}
+            </span>
+            {selectedSlug && (
+              <Link
+                href={`/case/${selectedSlug}`}
+                target="_blank"
+                className="adm-btn-secondary"
+                style={{ fontSize: '11px', padding: '6px 12px', textDecoration: 'none' }}
+              >
+                View Live ↗
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Section A: Core Metadata */}
+        <div>
+          <div className="adm-form-group">
+            <label className="adm-label">Case Title *</label>
+            <input
+              type="text"
+              value={formData.t || ''}
+              onChange={(e) => setFormData({ ...formData, t: e.target.value })}
+              placeholder="e.g. Justice K.S. Puttaswamy (Retd.) v. Union of India"
+            />
+          </div>
+
+          <div className="adm-grid-3">
+            <div className="adm-form-group">
+              <label className="adm-label">Legal Category *</label>
+              <select
+                value={formData.c || 'Constitutional Law'}
+                onChange={(e) => setFormData({ ...formData, c: e.target.value as any })}
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">Year *</label>
+              <input
+                type="number"
+                value={formData.y || new Date().getFullYear()}
+                onChange={(e) => setFormData({ ...formData, y: Number(e.target.value) })}
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">Judgment Date</label>
+              <input
+                type="text"
+                value={formData.d || ''}
+                onChange={(e) => setFormData({ ...formData, d: e.target.value })}
+                placeholder="e.g. 24 August 2017"
+              />
+            </div>
+          </div>
+
+          <div className="adm-grid-2">
+            <div className="adm-form-group">
+              <label className="adm-label">Citation &amp; Law Report</label>
+              <input
+                type="text"
+                value={formData.n || ''}
+                onChange={(e) => setFormData({ ...formData, n: e.target.value })}
+                placeholder="e.g. (2017) 10 SCC 1"
+                style={{ fontFamily: 'ui-monospace, monospace' }}
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">Bench Composition</label>
+              <input
+                type="text"
+                value={formData.b || ''}
+                onChange={(e) => setFormData({ ...formData, b: e.target.value })}
+                placeholder="e.g. Nine-judge Constitution Bench"
+              />
+            </div>
+          </div>
+
+          <div className="adm-form-group">
+            <label className="adm-label">Verdict / Outcome At a Glance</label>
+            <input
+              type="text"
+              value={formData.o || ''}
+              onChange={(e) => setFormData({ ...formData, o: e.target.value })}
+              placeholder="e.g. Right to privacy held fundamental under Article 21"
+            />
+          </div>
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section B: Story Blurb & Summary */}
+        <div>
+          <div className="adm-form-group">
+            <label className="adm-label">Catalog Story Blurb (Reel &amp; Card Hook)</label>
+            <textarea
+              rows={2}
+              value={formData.catalog_blurb || ''}
+              onChange={(e) => setFormData({ ...formData, catalog_blurb: e.target.value })}
+              placeholder="A punchy 1-2 sentence overview in plain English explaining the central conflict and historic rule."
+            />
+            <span className="adm-help">Displayed prominently on card decks and search results.</span>
+          </div>
+
+          <div className="adm-form-group">
+            <label className="adm-label">The Case in 60 Seconds (Executive Summary)</label>
+            <textarea
+              rows={3}
+              value={formData.sum || ''}
+              onChange={(e) => setFormData({ ...formData, sum: e.target.value })}
+              placeholder="Crisp high-retention breakdown of what happened and what the court ruled."
+            />
+          </div>
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section C: 3-Act Narrative */}
+        <div>
+          <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0' }}>
+              3-Act Narrative Arc
+            </h3>
+            <p className="adm-help" style={{ margin: 0 }}>
+              The signature 3-act storytelling format from the Pleadings editorial standard.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="adm-form-group">
+              <label className="adm-label">01 · What happened? (The Dispute)</label>
+              <textarea
+                rows={4}
+                value={formData.w || ''}
+                onChange={(e) => setFormData({ ...formData, w: e.target.value })}
+                placeholder="Human background facts, origin of the dispute, and what claims were brought before court."
+                style={{ lineHeight: 1.6 }}
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">02 · What did the court decide? (The Decision)</label>
+              <textarea
+                rows={4}
+                value={formData.r || ''}
+                onChange={(e) => setFormData({ ...formData, r: e.target.value })}
+                placeholder="The legal reasoning, interpretation of statutory provisions, and authoritative ratio decidendi."
+                style={{ lineHeight: 1.6 }}
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">03 · Why does it matter? (The Impact)</label>
+              <textarea
+                rows={3}
+                value={formData.i || ''}
+                onChange={(e) => setFormData({ ...formData, i: e.target.value })}
+                placeholder="Precedential value under Article 141, societal effect, and direct takeaways for citizens."
+                style={{ lineHeight: 1.6 }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section D: Chronological Evolution Timeline */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifySelf: 'stretch', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0' }}>
+                Chronological Evolution (What Changed Since)
+              </h3>
+              <p className="adm-help" style={{ margin: 0 }}>
+                Milestones and doctrinal developments following this landmark ruling.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTimeline((prev) => [...prev, { year: formData.y || new Date().getFullYear(), event: '' }])}
+              className="adm-btn-secondary"
+              style={{ fontSize: '11px', padding: '6px 14px' }}
+            >
+              + Add Milestone
+            </button>
+          </div>
+
+          {timeline.length === 0 ? (
+            <p style={{ fontSize: '13px', color: '#a9a49a', fontStyle: 'italic', margin: 0 }}>
+              No milestones added yet. Click &quot;+ Add Milestone&quot; to build a chronological timeline.
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {timeline.map((item, idx) => (
+                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'rgba(255,255,255,0.02)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  <input
+                    type="number"
+                    value={item.year}
+                    onChange={(e) => {
+                      const updated = [...timeline];
+                      updated[idx].year = Number(e.target.value);
+                      setTimeline(updated);
+                    }}
+                    placeholder="Year"
+                    style={{ width: '100px', flexShrink: 0, fontFamily: 'ui-monospace, monospace' }}
+                  />
+                  <input
+                    type="text"
+                    value={item.event}
+                    onChange={(e) => {
+                      const updated = [...timeline];
+                      updated[idx].event = e.target.value;
+                      setTimeline(updated);
+                    }}
+                    placeholder="Milestone description (e.g. Judgment delivered by the Constitution Bench)"
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setTimeline((prev) => prev.filter((_, i) => i !== idx))}
+                    style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '16px', cursor: 'pointer', padding: '4px 8px' }}
+                    title="Remove milestone"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section E: Case Artwork & Photography */}
+        <div>
+          <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0' }}>
+              Case Artwork &amp; Photography
+            </h3>
+            <p className="adm-help" style={{ margin: 0 }}>
+              Upload photos or cover artwork to display in the case header and on catalog story cards.
+            </p>
+          </div>
+
+          <div className="adm-grid-2">
+            {/* Primary Cover Image */}
+            <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span className="adm-label" style={{ margin: 0 }}>Cover Photo (Header &amp; Thumbnail)</span>
+                {formData.img && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, img: '' }))}
+                    style={{ background: 'none', border: 'none', color: '#f87171', fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+
+              {formData.img ? (
+                <div style={{ width: '100%', height: '180px', borderRadius: '6px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', backgroundColor: '#000' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={formData.img} alt="Cover preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
+              ) : (
+                <div style={{ width: '100%', height: '160px', borderRadius: '6px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', position: 'relative' }}>
+                  <CategoryArt category={formData.c || 'Constitutional Law'} year={formData.y || new Date().getFullYear()} />
+                  <div style={{ position: 'absolute', bottom: '8px', left: '8px', padding: '3px 8px', background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', borderRadius: '3px', fontSize: '10px', color: '#D4AF37', fontFamily: 'ui-monospace, monospace' }}>
+                    Default Judicial Pillar Art
+                  </div>
+                </div>
+              )}
+
+              <label style={{ display: 'block', cursor: 'pointer' }}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isUploadingImg}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImageUpload(f, 'img');
+                  }}
+                  style={{ display: 'none' }}
+                />
+                <div className="adm-btn-secondary" style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', display: 'block' }}>
+                  {isUploadingImg ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
+                </div>
+              </label>
+
+              <input
+                type="text"
+                value={formData.img || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, img: e.target.value }))}
+                placeholder="Or paste image URL (https://...)"
+                style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace' }}
+              />
+            </div>
+
+            {/* Secondary Exhibit */}
+            <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span className="adm-label" style={{ margin: 0 }}>Secondary Exhibit Photo (Optional)</span>
+                {formData.img2 && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, img2: '' }))}
+                    style={{ background: 'none', border: 'none', color: '#f87171', fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+
+              {formData.img2 ? (
+                <div style={{ width: '100%', height: '180px', borderRadius: '6px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', backgroundColor: '#000' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={formData.img2} alt="Exhibit preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
+              ) : (
+                <div style={{ width: '100%', height: '140px', borderRadius: '6px', border: '2px dashed rgba(255,255,255,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
+                  <span style={{ fontSize: '24px' }}>📷</span>
+                  <span style={{ fontSize: '12px', color: '#a9a49a' }}>No secondary exhibit uploaded</span>
+                </div>
+              )}
+
+              <label style={{ display: 'block', cursor: 'pointer' }}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isUploadingImg2}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImageUpload(f, 'img2');
+                  }}
+                  style={{ display: 'none' }}
+                />
+                <div className="adm-btn-secondary" style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', display: 'block' }}>
+                  {isUploadingImg2 ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
+                </div>
+              </label>
+
+              <input
+                type="text"
+                value={formData.cap || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, cap: e.target.value }))}
+                placeholder="Caption for secondary exhibit"
+                style={{ fontSize: '12px' }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section F: Advocate Verification */}
+        <div>
+          <div className="adm-grid-2">
+            <div className="adm-form-group">
+              <label className="adm-label">Reviewing Advocate Name</label>
+              <input
+                type="text"
+                value={formData.reviewing_advocate || ''}
+                onChange={(e) => setFormData({ ...formData, reviewing_advocate: e.target.value })}
+                placeholder="e.g. Adv. Girish Kr. Srivastava"
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">Bar Enrolment Number</label>
+              <input
+                type="text"
+                value={formData.bar_enrolment_number || ''}
+                onChange={(e) => setFormData({ ...formData, bar_enrolment_number: e.target.value })}
+                placeholder="e.g. D/842/1991"
+                style={{ fontFamily: 'ui-monospace, monospace' }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons Footer */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '24px' }}>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving}
+            className="adm-btn-primary"
+          >
+            {isSaving ? 'Saving…' : selectedSlug ? 'Save Changes' : 'Save Draft'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePublish}
+            disabled={isPublishing}
+            className="adm-btn-publish"
+          >
+            {isPublishing ? 'Publishing…' : 'Publish to Live Catalog'}
+          </button>
+
+          {selectedSlug && (
+            <button
+              type="button"
+              onClick={() => handleDelete(selectedSlug)}
+              style={{ background: 'none', border: 'none', color: '#f87171', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline', marginLeft: 'auto' }}
+            >
+              Delete Case
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="adm-btn-secondary"
+            style={{ marginLeft: selectedSlug ? 0 : 'auto' }}
+          >
+            Cancel / Clear Form
+          </button>
+        </div>
+      </div>
+
+      {/* 4. Existing Cases Catalog Manager & Reader Views Audit */}
+      <div className="adm-panel">
+        <div className="adm-panel-header">
+          <div>
+            <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              Case Catalog &amp; Reader Views Audit ({cases.length})
+            </h2>
+            <p className="adm-help" style={{ margin: '4px 0 0 0' }}>
+              Real-time reader view counts, instant publishing status toggles, and 1-click case editing.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={refreshCases}
+              disabled={isRefreshing}
+              className="adm-btn-secondary"
+              style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}
+              title="Refresh latest reader view counts from Supabase"
+            >
+              <span className={isRefreshing ? 'animate-spin' : ''}>↻</span>
+              <span>{isRefreshing ? 'Syncing…' : 'Refresh Reads'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyJson}
+              className="adm-btn-secondary"
+              style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <span>📋</span>
+              <span>Export JSON</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Filter Tabs & Search Bar */}
+        <div className="adm-filter-bar">
+          <div className="adm-filter-tabs">
+            <button
+              type="button"
+              onClick={() => setFilterStatus('ALL')}
+              className={`adm-filter-tab ${filterStatus === 'ALL' ? 'active' : ''}`}
+            >
+              All ({cases.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterStatus('PUBLISHED')}
+              className={`adm-filter-tab ${filterStatus === 'PUBLISHED' ? 'active' : ''}`}
+            >
+              Published ({publishedCases})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterStatus('DRAFT')}
+              className={`adm-filter-tab ${filterStatus === 'DRAFT' ? 'active' : ''}`}
+            >
+              Drafts ({draftCases})
+            </button>
+          </div>
+
+          <div className="adm-search-input">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, citation, year..."
+              style={{ fontSize: '12px' }}
+            />
+          </div>
+        </div>
+
+        {/* Case Table / Card Audit Dashboard */}
+        {filteredCases.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '48px 20px', color: '#a9a49a' }}>
+            <p style={{ margin: 0, fontSize: '14px' }}>No cases match the selected filter criteria.</p>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {filteredCases.map((c, index) => {
+              const isPub = c.status === 'published';
+              const viewsCount = typeof c.views === 'number' ? c.views : 0;
+              const isSelected = selectedSlug === c.s;
+
+              return (
+                <div
+                  key={c.s || index}
+                  className={`adm-case-card ${isSelected ? 'selected' : ''}`}
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '16px',
+                    padding: '16px 20px',
+                  }}
+                >
+                  {/* Left: Metadata & Title */}
+                  <div style={{ flex: '1 1 340px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, color: '#D4AF37' }}>
+                        {c.c || 'Constitutional Law'}
+                      </span>
+                      <span style={{ fontSize: '11px', color: '#a9a49a' }}>· {c.y || new Date().getFullYear()}</span>
+                      <span className={`adm-pill ${isPub ? 'adm-pill-pub' : 'adm-pill-draft'}`}>
+                        {isPub ? 'PUBLISHED' : 'DRAFT'}
+                      </span>
+                      {c.b && (
+                        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', fontFamily: 'ui-monospace, monospace' }}>
+                          · {c.b}
+                        </span>
+                      )}
+                    </div>
+
+                    <h4
+                      onClick={() => handleSelectCase(c)}
+                      style={{
+                        fontSize: '15px',
+                        fontWeight: 700,
+                        color: '#ffffff',
+                        margin: '0 0 4px 0',
+                        cursor: 'pointer',
+                        lineHeight: 1.35,
+                      }}
+                      title="Click to edit case in studio"
+                    >
+                      {c.t || 'Untitled Case'}
+                    </h4>
+
+                    <p style={{ fontSize: '12px', color: '#8c887e', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {c.n || c.sum || 'Citation pending'}
+                    </p>
+                  </div>
+
+                  {/* Middle: Live Views Badge */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      minWidth: '100px',
+                      padding: '8px 14px',
+                      background: 'rgba(212, 175, 55, 0.06)',
+                      border: '1px solid rgba(212, 175, 55, 0.2)',
+                      borderRadius: '4px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ color: '#D4AF37', fontSize: '14px' }}>👁</span>
+                      <span style={{ color: '#ffffff', fontWeight: 700, fontSize: '14px', fontFamily: 'ui-monospace, monospace' }}>
+                        {viewsCount >= 1000 ? `${(viewsCount / 1000).toFixed(1)}k` : viewsCount}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '10px', color: '#a9a49a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      {viewsCount === 1 ? '1 reader view' : `${viewsCount.toLocaleString()} reads`}
+                    </span>
+                  </div>
+
+                  {/* Right: Action Buttons */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectCase(c)}
+                      className="adm-btn-secondary"
+                      style={{
+                        padding: '7px 14px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        backgroundColor: isSelected ? '#D4AF37' : undefined,
+                        color: isSelected ? '#0A0C10' : undefined,
+                      }}
+                      title="Load into case editor"
+                    >
+                      {isSelected ? 'Editing Now' : 'Edit'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePublish(c)}
+                      className="adm-btn-secondary"
+                      style={{
+                        padding: '7px 12px',
+                        fontSize: '11px',
+                        borderColor: isPub ? 'rgba(245, 158, 11, 0.3)' : 'rgba(16, 185, 129, 0.3)',
+                        color: isPub ? '#fbbf24' : '#34d399',
+                      }}
+                      title={isPub ? 'Unpublish and move to drafts' : 'Publish to live website'}
+                    >
+                      {isPub ? 'Unpublish' : 'Publish'}
+                    </button>
+
+                    <Link
+                      href={`/case/${encodeURIComponent(c.s)}`}
+                      target="_blank"
+                      className="adm-btn-secondary"
+                      style={{ padding: '7px 11px', fontSize: '11px', textDecoration: 'none' }}
+                      title="View live case on public website"
+                    >
+                      ↗ Live
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(c.s)}
+                      style={{
+                        background: 'none',
+                        border: '1px solid rgba(239, 68, 68, 0.25)',
+                        color: '#f87171',
+                        padding: '6px 10px',
+                        fontSize: '12px',
+                        borderRadius: '3px',
+                        cursor: 'pointer',
+                      }}
+                      title="Delete case permanently"
+                    >
+                      🗑
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

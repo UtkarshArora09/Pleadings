@@ -50,6 +50,7 @@ export interface CaseRecord {
   img?: string;               // Cover image URL or base64 data
   img2?: string;              // Second image URL or base64 data
   timeline?: { year: number; event: string }[]; // Chronological evolution milestones
+  views?: number;             // Reader views count
 
   // Admin / Audit fields
   status?: 'draft' | 'published' | 'archived';

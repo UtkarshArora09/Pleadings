@@ -6,6 +6,8 @@ import {
   fetchCaseBySlugFromSupabase,
   upsertCaseToSupabase,
   deleteCaseFromSupabase,
+  incrementCaseViewsAtomicInSupabase,
+  getCaseViewsFromSupabase,
 } from './supabase.ts';
 
 let inMemoryStore: CaseRecord[] = [...INITIAL_CASES];
@@ -158,6 +160,44 @@ export const CaseStore = {
 
     return inMemoryStore.length < beforeCount;
   },
+
+  async recordView(slug: string): Promise<number> {
+    const normalized = slug.trim().toLowerCase();
+    let currentViews = 0;
+
+    const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized);
+    if (found) {
+      found.views = (found.views || 0) + 1;
+      currentViews = found.views;
+    }
+
+    if (isSupabaseConfigured()) {
+      try {
+        const next = await incrementCaseViewsAtomicInSupabase(normalized);
+        if (typeof next === 'number') {
+          currentViews = next;
+          if (found) found.views = next;
+        }
+      } catch (err) {
+        console.warn('Error recording view in Supabase:', err);
+      }
+    }
+
+    return currentViews;
+  },
+
+  async getViews(slug: string): Promise<number> {
+    const normalized = slug.trim().toLowerCase();
+    const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized);
+    if (found && typeof found.views === 'number') return found.views;
+
+    if (isSupabaseConfigured()) {
+      try {
+        return await getCaseViewsFromSupabase(normalized);
+      } catch {}
+    }
+    return 0;
+  },
 };
 
 export const caseStore = {
@@ -176,4 +216,6 @@ export const caseStore = {
   deleteCase: (slug: string) => CaseStore.delete(slug),
   publishCase: (slug: string, reviewedBy: string) => CaseStore.publish(slug, reviewedBy),
   unpublishCase: (slug: string) => CaseStore.unpublish(slug),
+  recordView: (slug: string) => CaseStore.recordView(slug),
+  getViews: (slug: string) => CaseStore.getViews(slug),
 };

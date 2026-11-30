@@ -1,75 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { caseStore } from '../../../../../lib/caseStore';
-import type { CaseRecord } from '../../../../../lib/types';
+import { caseStore } from '../../../../../lib/caseStore.ts';
 
 export async function GET(
-  request: NextRequest,
-  context: { params: Promise<{ slug: string }> }
+  _request: NextRequest,
+  { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const { slug } = await context.params;
-    const caseRecord = await caseStore.getCaseBySlug(slug);
-
-    if (!caseRecord) {
+    const { slug } = await params;
+    if (!slug) {
+      return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
+    }
+    const c = await caseStore.getCaseBySlug(slug);
+    if (!c) {
       return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
     }
-
-    return NextResponse.json({ success: true, data: caseRecord });
+    return NextResponse.json({ success: true, case: c });
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch case' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
 export async function PUT(
   request: NextRequest,
-  context: { params: Promise<{ slug: string }> }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const { slug } = await context.params;
-    const body = await request.json();
-    const existing = await caseStore.getCaseBySlug(slug);
-
-    if (!existing) {
-      return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
-    }
-
-    const updated: CaseRecord = {
-      ...existing,
-      ...body,
-      s: slug,
-      updated_at: new Date().toISOString(),
-    };
-
-    const saved = await caseStore.saveCase(updated);
-    return NextResponse.json({ success: true, data: saved });
+    const { slug } = await params;
+    const updates = await request.json();
+    const updated = await caseStore.saveCase({ ...updates, s: slug });
+    return NextResponse.json({ success: true, case: updated });
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Failed to update case' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
 export async function DELETE(
-  request: NextRequest,
-  context: { params: Promise<{ slug: string }> }
+  _request: NextRequest,
+  { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const { slug } = await context.params;
-    const ok = await caseStore.deleteCase(slug);
-
-    if (!ok) {
-      return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
+    const { slug } = await params;
+    if (!slug) {
+      return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
     }
-
-    return NextResponse.json({ success: true, deletedSlug: slug });
+    const success = await caseStore.deleteCase(slug);
+    return NextResponse.json({ success });
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Failed to delete case' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

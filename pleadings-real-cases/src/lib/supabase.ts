@@ -200,6 +200,7 @@ export function hydrateCase(row: any): CaseRecord {
       : undefined,
     catalog_blurb: parsedData.catalog_blurb || parsedData.catalogBlurb || summary,
     status: isPub ? 'published' : 'draft',
+    views: Number(row.views ?? parsedData.views ?? 0),
     reviewed_by: row.reviewed_by || parsedData.reviewed_by,
     created_at: row.created_at || parsedData.created_at,
     updated_at: row.updated_at || parsedData.updated_at,
@@ -212,7 +213,7 @@ export async function fetchCasesFromSupabase(): Promise<CaseRecord[]> {
 
   const { data, error } = await client
     .from('cases')
-    .select('slug, status, publish_status, title, data, evidence, report, reviewed_by, created_at, updated_at')
+    .select('slug, status, publish_status, title, views, data, evidence, report, reviewed_by, created_at, updated_at')
     .order('created_at', { ascending: false });
 
   if (error || !data) {
@@ -276,6 +277,73 @@ export async function deleteCaseFromSupabase(slug: string): Promise<boolean> {
     .eq('slug', slug);
 
   return !error;
+}
+
+export async function incrementCaseViewsAtomicInSupabase(slug: string): Promise<number | null> {
+  const client = getSupabaseAdminClient();
+  if (!client || !slug) return null;
+
+  try {
+    const { data: rpcViews, error: rpcError } = await client.rpc('increment_case_views', {
+      p_slug: slug,
+    });
+    if (!rpcError && typeof rpcViews === 'number') {
+      return rpcViews;
+    }
+  } catch {
+    // Fall through to authoritative direct update if RPC is missing
+  }
+
+  try {
+    const { data: row, error } = await client
+      .from('cases')
+      .select('slug, views, data')
+      .eq('slug', slug)
+      .maybeSingle();
+
+    if (error || !row) return null;
+
+    const currentData = (row.data && typeof row.data === 'object' ? row.data : {}) as Record<string, unknown>;
+    const currentViews = typeof row.views === 'number'
+      ? row.views
+      : (typeof currentData.views === 'number' ? currentData.views : 0);
+    const nextViews = currentViews + 1;
+
+    await client
+      .from('cases')
+      .update({
+        views: nextViews,
+        data: {
+          ...currentData,
+          views: nextViews,
+          updated_at: new Date().toISOString(),
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('slug', slug);
+
+    return nextViews;
+  } catch {
+    return null;
+  }
+}
+
+export async function getCaseViewsFromSupabase(slug: string): Promise<number> {
+  const client = getSupabaseAdminClient() || getSupabaseAnonClient();
+  if (!client || !slug) return 0;
+  try {
+    const { data: row } = await client
+      .from('cases')
+      .select('views, data')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (!row) return 0;
+    if (typeof row.views === 'number') return row.views;
+    const currentData = (row.data && typeof row.data === 'object' ? row.data : {}) as Record<string, unknown>;
+    return typeof currentData.views === 'number' ? currentData.views : 0;
+  } catch {
+    return 0;
+  }
 }
 
 export async function saveSubmissionToSupabase(submission: {

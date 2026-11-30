@@ -1,32 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { caseStore } from '../../../../../../lib/caseStore';
+import { caseStore } from '../../../../../../lib/caseStore.ts';
 
 export async function POST(
   request: NextRequest,
-  context: { params: Promise<{ slug: string }> }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const { slug } = await context.params;
+    const { slug } = await params;
+    if (!slug) {
+      return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
+    }
     const body = await request.json().catch(() => ({}));
-    const reviewedBy = body.reviewed_by || body.advocate_name;
+    const shouldPublish = typeof body.publish === 'boolean' ? body.publish : true;
+    const reviewedBy = body.reviewed_by || 'Admin Studio';
 
-    if (!reviewedBy) {
-      return NextResponse.json(
-        { success: false, error: 'Reviewing advocate name is required to publish.' },
-        { status: 400 }
-      );
-    }
+    const updated = shouldPublish
+      ? await caseStore.publishCase(slug, reviewedBy)
+      : await caseStore.unpublishCase(slug);
 
-    const published = await caseStore.publishCase(slug, reviewedBy);
-    if (!published) {
-      return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, data: published });
+    return NextResponse.json({ success: true, case: updated });
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Failed to publish case' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

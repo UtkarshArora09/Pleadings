@@ -20,6 +20,13 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
         setIsBookmarked(true);
       }
     } catch {}
+
+    // Record verified read view in background
+    if (caseRecord.s) {
+      fetch(`/api/cases/${encodeURIComponent(caseRecord.s)}/view`, {
+        method: 'POST',
+      }).catch(() => {});
+    }
   }, [caseRecord.s]);
 
   function handleToggleBookmark() {

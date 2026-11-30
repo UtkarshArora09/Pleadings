@@ -1,11 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { CaseStore } from '@/lib/db/caseStore';
-import { checkRateLimit, getClientIp } from '@/lib/security/rateLimit';
+import { caseStore } from '../../../../../lib/caseStore.ts';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const NO_STORE = { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' };
+const NO_STORE = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+};
+
+// Simple in-memory deduplication cache: IP:slug -> timestamp
+const viewDebounceMap = new Map<string, number>();
+const DEBOUNCE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+
+function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    return forwarded.split(',')[0].trim();
+  }
+  const realIp = req.headers.get('x-real-ip');
+  if (realIp) return realIp.trim();
+  return '127.0.0.1';
+}
 
 export async function POST(
   request: NextRequest,
@@ -18,19 +33,31 @@ export async function POST(
     }
 
     const clientIp = getClientIp(request);
-    // Deduplicate rapid repeat view increments per IP+slug (1 counted view per 10 minutes)
-    const rl = await checkRateLimit(`${clientIp}:${slug}`, {
-      prefix: 'case-view',
-      limit: 1,
-      windowSec: 600,
-    });
+    const debounceKey = `${clientIp}:${slug.toLowerCase()}`;
+    const now = Date.now();
+    const lastViewTime = viewDebounceMap.get(debounceKey) || 0;
 
-    if (!rl.allowed) {
-      const views = await CaseStore.getViewsAsync(slug);
-      return NextResponse.json({ success: true, slug, views, deduplicated: true }, { headers: NO_STORE });
+    if (now - lastViewTime < DEBOUNCE_WINDOW_MS) {
+      // Deduplicate rapid repeat views from same IP within 10 minutes
+      const currentViews = await caseStore.getViews(slug);
+      return NextResponse.json(
+        { success: true, slug, views: currentViews, deduplicated: true },
+        { headers: NO_STORE }
+      );
     }
 
-    const views = await CaseStore.recordViewAsync(slug);
+    viewDebounceMap.set(debounceKey, now);
+
+    // Garbage collect debounce map if it gets too large
+    if (viewDebounceMap.size > 10000) {
+      for (const [key, timestamp] of viewDebounceMap.entries()) {
+        if (now - timestamp > DEBOUNCE_WINDOW_MS) {
+          viewDebounceMap.delete(key);
+        }
+      }
+    }
+
+    const views = await caseStore.recordView(slug);
     return NextResponse.json({ success: true, slug, views }, { headers: NO_STORE });
   } catch (error) {
     console.error('Error recording case view:', error);
@@ -47,9 +74,10 @@ export async function GET(
     if (!slug || slug.length > 200) {
       return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
     }
-    const views = await CaseStore.getViewsAsync(slug);
+    const views = await caseStore.getViews(slug);
     return NextResponse.json({ success: true, slug, views }, { headers: NO_STORE });
-  } catch {
-    return NextResponse.json({ success: false, error: 'Failed to get views' }, { status: 500 });
+  } catch (error) {
+    console.error('Error fetching case views:', error);
+    return NextResponse.json({ success: false, error: 'Failed to fetch views' }, { status: 500 });
   }
 }

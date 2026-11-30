@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { CaseRecord, VerificationReport } from '../../lib/types';
 import { CATEGORIES } from '../../lib/types';
 import { showToast } from '../../components/Toast';
+import CategoryArt from '../../components/CategoryArt';
 
 interface AdminStudioClientProps {
   initialCases: CaseRecord[];
@@ -61,11 +62,59 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
   const [isPublishing, setIsPublishing] = useState(false);
   const [isUploadingImg, setIsUploadingImg] = useState(false);
   const [isUploadingImg2, setIsUploadingImg2] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Statistics
   const totalCases = cases.length;
   const publishedCases = cases.filter((c) => c.status === 'published').length;
   const draftCases = totalCases - publishedCases;
+  const totalViews = cases.reduce((acc, c) => acc + (typeof c.views === 'number' ? c.views : 0), 0);
+
+  async function refreshCases() {
+    setIsRefreshing(true);
+    try {
+      const res = await fetch('/api/admin/cases', { cache: 'no-store' });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setCases(json.data);
+        showToast('Cases refreshed with latest views');
+      }
+    } catch {
+      showToast('Refresh failed');
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
+  async function handleTogglePublish(c: CaseRecord) {
+    const isPub = c.status === 'published';
+    const nextStatus = isPub ? 'draft' : 'published';
+    try {
+      setCases((prev) =>
+        prev.map((item) => (item.s === c.s ? { ...item, status: nextStatus } : item))
+      );
+      if (selectedSlug === c.s) {
+        setFormData((prev) => ({ ...prev, status: nextStatus }));
+      }
+
+      const res = await fetch(`/api/admin/cases/${encodeURIComponent(c.s)}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          publish: !isPub,
+          reviewed_by: c.reviewing_advocate || 'Admin Studio',
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to toggle status');
+      showToast(isPub ? `"${c.t}" moved to drafts` : `"${c.t}" published live!`);
+    } catch (err: any) {
+      setCases((prev) =>
+        prev.map((item) => (item.s === c.s ? { ...item, status: c.status } : item))
+      );
+      alert(err.message || 'Status update failed');
+    }
+  }
 
   // Filtered cases
   const filteredCases = cases.filter((c) => {
@@ -142,6 +191,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
 
     const el = document.getElementById('case-editor-form');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
+    showToast(`Loaded "${c.t || c.s}" into editor`);
   }
 
   function handleReset() {
@@ -199,9 +249,34 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         throw new Error(json.error || 'Failed to extract judgment text');
       }
 
-      const rec: CaseRecord = json.record;
+      const rawRec = json.record || {};
+      const rec: CaseRecord = {
+        s: rawRec.s || `case-${Date.now()}`,
+        t: rawRec.t || 'Extracted Case',
+        c: rawRec.c || 'Constitutional Law',
+        y: Number(rawRec.y) || new Date().getFullYear(),
+        d: rawRec.d || '',
+        n: rawRec.n || '',
+        b: rawRec.b || 'Supreme Court of India',
+        o: rawRec.o || '',
+        l: rawRec.l || '',
+        k: rawRec.k || '',
+        sum: rawRec.sum || '',
+        w: rawRec.w || '',
+        r: rawRec.r || '',
+        i: rawRec.i || '',
+        catalog_blurb: rawRec.catalog_blurb || rawRec.sum || '',
+        x: Array.isArray(rawRec.x) ? rawRec.x : [],
+        timeline: Array.isArray(rawRec.timeline) ? rawRec.timeline : [],
+        status: 'draft',
+        img: rawRec.img || '',
+        img2: rawRec.img2 || '',
+        cap: rawRec.cap || '',
+        reviewing_advocate: rawRec.reviewing_advocate || '',
+        bar_enrolment_number: rawRec.bar_enrolment_number || '',
+      };
       setFormData(rec);
-      setVerificationReport(json.report);
+      setVerificationReport(json.report || null);
       setSelectedSlug(null);
 
       const xList = rec.x || [];
@@ -212,7 +287,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       ]);
       setTimeline(rec.timeline || []);
 
-      showToast('PDF extracted and verified successfully!');
+      showToast('PDF extracted and verified successfully! Review details below.');
       const el = document.getElementById('case-editor-form');
       if (el) el.scrollIntoView({ behavior: 'smooth' });
     } catch (err: any) {
@@ -336,6 +411,15 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
           <span className="adm-stat-label">Total Ingested Cases</span>
           <span className="adm-stat-val gold">{totalCases}</span>
         </div>
+        <div className="adm-stat-card" style={{ borderColor: 'rgba(212, 175, 55, 0.35)' }}>
+          <span className="adm-stat-label" style={{ color: '#D4AF37' }}>Total Case Views</span>
+          <span className="adm-stat-val gold">
+            {totalViews >= 1000 ? `${(totalViews / 1000).toFixed(1)}k` : totalViews}
+          </span>
+          <span style={{ fontSize: '11px', color: '#a9a49a', marginTop: '2px', display: 'block' }}>
+            {totalViews.toLocaleString()} reads recorded
+          </span>
+        </div>
         <div className="adm-stat-card">
           <span className="adm-stat-label">Published to Public</span>
           <span className="adm-stat-val emerald">{publishedCases}</span>
@@ -343,10 +427,6 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         <div className="adm-stat-card">
           <span className="adm-stat-label">Drafts in Editorial Review</span>
           <span className="adm-stat-val" style={{ color: '#fbbf24' }}>{draftCases}</span>
-        </div>
-        <div className="adm-stat-card">
-          <span className="adm-stat-label">Legal Categories Covered</span>
-          <span className="adm-stat-val" style={{ color: '#38bdf8' }}>{CATEGORIES.length}</span>
         </div>
       </div>
 
@@ -710,10 +790,11 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
                   <img src={formData.img} alt="Cover preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
               ) : (
-                <div style={{ width: '100%', height: '140px', borderRadius: '6px', border: '2px dashed rgba(255,255,255,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
-                  <span style={{ fontSize: '24px' }}>🖼️</span>
-                  <span style={{ fontSize: '12px', color: '#a9a49a' }}>No custom photo uploaded</span>
-                  <span style={{ fontSize: '11px', color: '#D4AF37', fontFamily: 'ui-monospace, monospace' }}>Will render architectural vector art</span>
+                <div style={{ width: '100%', height: '160px', borderRadius: '6px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', position: 'relative' }}>
+                  <CategoryArt category={formData.c || 'Constitutional Law'} year={formData.y || new Date().getFullYear()} />
+                  <div style={{ position: 'absolute', bottom: '8px', left: '8px', padding: '3px 8px', background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', borderRadius: '3px', fontSize: '10px', color: '#D4AF37', fontFamily: 'ui-monospace, monospace' }}>
+                    Default Judicial Pillar Art
+                  </div>
                 </div>
               )}
 
@@ -865,27 +946,41 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         </div>
       </div>
 
-      {/* 4. Existing Cases Catalog Manager */}
+      {/* 4. Existing Cases Catalog Manager & Reader Views Audit */}
       <div className="adm-panel">
         <div className="adm-panel-header">
           <div>
             <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
-              Case Catalog &amp; Audit ({cases.length})
+              Case Catalog &amp; Reader Views Audit ({cases.length})
             </h2>
             <p className="adm-help" style={{ margin: '4px 0 0 0' }}>
-              Search, filter by publishing status, and manage judicial records.
+              Real-time reader view counts, instant publishing status toggles, and 1-click case editing.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopyJson}
-            className="adm-btn-secondary"
-            style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            <span>📋</span>
-            <span>Export JSON</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={refreshCases}
+              disabled={isRefreshing}
+              className="adm-btn-secondary"
+              style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}
+              title="Refresh latest reader view counts from Supabase"
+            >
+              <span className={isRefreshing ? 'animate-spin' : ''}>↻</span>
+              <span>{isRefreshing ? 'Syncing…' : 'Refresh Reads'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyJson}
+              className="adm-btn-secondary"
+              style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <span>📋</span>
+              <span>Export JSON</span>
+            </button>
+          </div>
         </div>
 
         {/* Filter Tabs & Search Bar */}
@@ -925,59 +1020,155 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
           </div>
         </div>
 
-        {/* Case Cards Grid */}
+        {/* Case Table / Card Audit Dashboard */}
         {filteredCases.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '48px 20px', color: '#a9a49a' }}>
             <p style={{ margin: 0, fontSize: '14px' }}>No cases match the selected filter criteria.</p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
-            {filteredCases.map((c) => (
-              <div
-                key={c.s}
-                className={`adm-case-card ${selectedSlug === c.s ? 'selected' : ''}`}
-              >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, color: '#D4AF37' }}>
-                      {c.c}
-                    </span>
-                    <span style={{ fontSize: '11px', color: '#a9a49a' }}>· {c.y}</span>
-                    <span className={`adm-pill ${c.status === 'published' ? 'adm-pill-pub' : 'adm-pill-draft'}`}>
-                      {c.status || 'published'}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {filteredCases.map((c, index) => {
+              const isPub = c.status === 'published';
+              const viewsCount = typeof c.views === 'number' ? c.views : 0;
+              const isSelected = selectedSlug === c.s;
+
+              return (
+                <div
+                  key={c.s || index}
+                  className={`adm-case-card ${isSelected ? 'selected' : ''}`}
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '16px',
+                    padding: '16px 20px',
+                  }}
+                >
+                  {/* Left: Metadata & Title */}
+                  <div style={{ flex: '1 1 340px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, color: '#D4AF37' }}>
+                        {c.c || 'Constitutional Law'}
+                      </span>
+                      <span style={{ fontSize: '11px', color: '#a9a49a' }}>· {c.y || new Date().getFullYear()}</span>
+                      <span className={`adm-pill ${isPub ? 'adm-pill-pub' : 'adm-pill-draft'}`}>
+                        {isPub ? 'PUBLISHED' : 'DRAFT'}
+                      </span>
+                      {c.b && (
+                        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', fontFamily: 'ui-monospace, monospace' }}>
+                          · {c.b}
+                        </span>
+                      )}
+                    </div>
+
+                    <h4
+                      onClick={() => handleSelectCase(c)}
+                      style={{
+                        fontSize: '15px',
+                        fontWeight: 700,
+                        color: '#ffffff',
+                        margin: '0 0 4px 0',
+                        cursor: 'pointer',
+                        lineHeight: 1.35,
+                      }}
+                      title="Click to edit case in studio"
+                    >
+                      {c.t || 'Untitled Case'}
+                    </h4>
+
+                    <p style={{ fontSize: '12px', color: '#8c887e', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {c.n || c.sum || 'Citation pending'}
+                    </p>
+                  </div>
+
+                  {/* Middle: Live Views Badge */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      minWidth: '100px',
+                      padding: '8px 14px',
+                      background: 'rgba(212, 175, 55, 0.06)',
+                      border: '1px solid rgba(212, 175, 55, 0.2)',
+                      borderRadius: '4px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ color: '#D4AF37', fontSize: '14px' }}>👁</span>
+                      <span style={{ color: '#ffffff', fontWeight: 700, fontSize: '14px', fontFamily: 'ui-monospace, monospace' }}>
+                        {viewsCount >= 1000 ? `${(viewsCount / 1000).toFixed(1)}k` : viewsCount}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '10px', color: '#a9a49a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      {viewsCount === 1 ? '1 reader view' : `${viewsCount.toLocaleString()} reads`}
                     </span>
                   </div>
 
-                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {c.t}
-                  </h4>
-                  <p style={{ fontSize: '12px', color: '#a9a49a', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {c.n || c.sum || 'Citation pending'}
-                  </p>
-                </div>
+                  {/* Right: Action Buttons */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectCase(c)}
+                      className="adm-btn-secondary"
+                      style={{
+                        padding: '7px 14px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        backgroundColor: isSelected ? '#D4AF37' : undefined,
+                        color: isSelected ? '#0A0C10' : undefined,
+                      }}
+                      title="Load into case editor"
+                    >
+                      {isSelected ? 'Editing Now' : 'Edit'}
+                    </button>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectCase(c)}
-                    className="adm-btn-secondary"
-                    style={{ padding: '6px 12px', fontSize: '11px' }}
-                  >
-                    Edit
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePublish(c)}
+                      className="adm-btn-secondary"
+                      style={{
+                        padding: '7px 12px',
+                        fontSize: '11px',
+                        borderColor: isPub ? 'rgba(245, 158, 11, 0.3)' : 'rgba(16, 185, 129, 0.3)',
+                        color: isPub ? '#fbbf24' : '#34d399',
+                      }}
+                      title={isPub ? 'Unpublish and move to drafts' : 'Publish to live website'}
+                    >
+                      {isPub ? 'Unpublish' : 'Publish'}
+                    </button>
 
-                  <Link
-                    href={`/case/${c.s}`}
-                    target="_blank"
-                    className="adm-btn-secondary"
-                    style={{ padding: '6px 10px', fontSize: '11px', textDecoration: 'none' }}
-                    title="View on live website"
-                  >
-                    ↗
-                  </Link>
+                    <Link
+                      href={`/case/${encodeURIComponent(c.s)}`}
+                      target="_blank"
+                      className="adm-btn-secondary"
+                      style={{ padding: '7px 11px', fontSize: '11px', textDecoration: 'none' }}
+                      title="View live case on public website"
+                    >
+                      ↗ Live
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(c.s)}
+                      style={{
+                        background: 'none',
+                        border: '1px solid rgba(239, 68, 68, 0.25)',
+                        color: '#f87171',
+                        padding: '6px 10px',
+                        fontSize: '12px',
+                        borderRadius: '3px',
+                        cursor: 'pointer',
+                      }}
+                      title="Delete case permanently"
+                    >
+                      🗑
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

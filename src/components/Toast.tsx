@@ -1,35 +1,33 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { useApp } from '@/context/AppContext';
+import React, { useEffect, useState } from 'react';
 
-export function Toast() {
-  const { toastMessage, showToast } = useApp();
+export default function Toast() {
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (toastMessage) {
-      const timer = setTimeout(() => {
-        showToast('');
-      }, 3000);
-      return () => clearTimeout(timer);
+    function handleToast(e: Event) {
+      const customEvent = e as CustomEvent<string>;
+      setToastMessage(customEvent.detail);
+      setTimeout(() => {
+        setToastMessage(null);
+      }, 2600);
     }
-  }, [toastMessage, showToast]);
+    window.addEventListener('pleadings_toast' as any, handleToast);
+    return () => window.removeEventListener('pleadings_toast' as any, handleToast);
+  }, []);
 
   if (!toastMessage) return null;
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-slideUp pointer-events-none"
-    >
-      <div className="bg-[#171A24] text-[#F3EFE6] px-5 py-3 rounded-full border border-[#D4AF37]/50 shadow-2xl flex items-center gap-3 backdrop-blur-md">
-        <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-pulse" />
-        <span className="text-xs font-semibold tracking-wide uppercase font-sans">
-          {toastMessage}
-        </span>
-      </div>
+    <div className="fixed bottom-20 md:bottom-8 left-1/2 -translate-x-1/2 z-50 bg-[var(--ink)] text-white text-xs md:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg border border-black/10 animate-fade-in pointer-events-none">
+      {toastMessage}
     </div>
   );
+}
+
+export function showToast(message: string) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('pleadings_toast', { detail: message }));
+  }
 }

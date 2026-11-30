@@ -13,8 +13,6 @@ interface SessionPayload {
   jti: string;
 }
 
-// In-memory revocation list for logged-out session IDs (single-instance defense-in-depth;
-// rotating ADMIN_SESSION_SECRET in Vercel revokes all sessions across all instances immediately).
 const revokedSessionIds = new Map<string, number>();
 
 function pruneRevokedSessions(nowSec: number) {
@@ -27,8 +25,6 @@ function getSessionSecret(): string | null {
   const explicit = (process.env.ADMIN_SESSION_SECRET || '').trim().replace(/^["']|["']$/g, '');
   if (explicit.length >= 16) return explicit;
 
-  // Derive a deterministic signing key from the configured env credential if ADMIN_SESSION_SECRET
-  // has not yet been provisioned separately. Never falls back to a hardcoded literal.
   const baseMaterial = (
     process.env.ADMIN_PASSWORD_HASH ||
     process.env.ADMIN_KEY ||
@@ -47,16 +43,11 @@ function getSessionSecret(): string | null {
 function timingSafeStringEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
-  // Hash both to fixed 32-byte digests so length differences never short-circuit timing
   const hashA = crypto.createHash('sha256').update(bufA).digest();
   const hashB = crypto.createHash('sha256').update(bufB).digest();
   return crypto.timingSafeEqual(hashA, hashB) && bufA.length === bufB.length;
 }
 
-/**
- * Generates an scrypt password hash string for storing in ADMIN_PASSWORD_HASH:
- * format: scrypt$<hexSalt>$<hexDerivedKey>
- */
 export function hashAdminPassword(plainPassword: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(plainPassword, salt, 64).toString('hex');
@@ -79,10 +70,6 @@ function verifyScryptHash(candidate: string, encodedHash: string): boolean {
   }
 }
 
-/**
- * Returns true if at least one admin authentication secret is configured via environment variables.
- * Fails closed when unconfigured — ZERO hardcoded passwords exist anywhere in source.
- */
 export function isAdminAuthConfigured(): boolean {
   return Boolean(
     (process.env.ADMIN_PASSWORD_HASH || '').trim() ||
@@ -92,10 +79,6 @@ export function isAdminAuthConfigured(): boolean {
   );
 }
 
-/**
- * Validates an admin master passkey against environment-configured credentials ONLY.
- * Uses constant-time comparisons and scrypt verification.
- */
 export function validateAdminCredential(key: string): boolean {
   if (!key || typeof key !== 'string') return false;
   const trimmed = key.trim();
@@ -131,9 +114,6 @@ function signPayload(encodedPayload: string, secret: string): string {
     .digest('base64url');
 }
 
-/**
- * Creates a signed, expiring, revocable admin session token (HMAC-SHA256).
- */
 export function createAdminSessionToken(ttlSeconds = ADMIN_SESSION_TTL_SECONDS): string | null {
   const secret = getSessionSecret();
   if (!secret) return null;
@@ -152,9 +132,6 @@ export function createAdminSessionToken(ttlSeconds = ADMIN_SESSION_TTL_SECONDS):
   return `${encoded}.${signature}`;
 }
 
-/**
- * Verifies a signed admin session token (signature, structure, expiry, and revocation list).
- */
 export function verifyAdminSessionToken(token?: string | null): SessionPayload | null {
   if (!token || typeof token !== 'string') return null;
   const secret = getSessionSecret();
@@ -195,9 +172,6 @@ export function verifyAdminSessionToken(token?: string | null): SessionPayload |
   }
 }
 
-/**
- * Revokes an active session token immediately on logout.
- */
 export function revokeAdminSessionToken(token?: string | null): void {
   const payload = verifyAdminSessionToken(token);
   if (payload) {
@@ -215,7 +189,6 @@ export function isRequestAuthenticated(request: NextRequest): boolean {
   const cookieVal = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
   if (verifyAdminSessionToken(cookieVal)) return true;
 
-  // Allow Bearer header ONLY with a valid signed session token (never raw passwords)
   const authHeader = request.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const bearerToken = authHeader.slice('Bearer '.length).trim();
