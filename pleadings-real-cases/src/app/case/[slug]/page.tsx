@@ -4,7 +4,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { caseStore } from '../../../lib/caseStore';
 import CategoryArt from '../../../components/CategoryArt';
-import CaseCard, { estimateReadTime } from '../../../components/CaseCard';
+import CaseCard from '../../../components/CaseCard';
+import { estimateReadTime } from '../../../lib/readTime';
 import CaseReaderClient from './CaseReaderClient';
 
 interface CasePageProps {

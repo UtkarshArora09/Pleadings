@@ -1,7 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { caseStore } from '../lib/caseStore';
-import CaseCard, { estimateReadTime } from '../components/CaseCard';
+import CaseCard from '../components/CaseCard';
+import { estimateReadTime } from '../lib/readTime';
 import { CATEGORIES } from '../lib/types';
 import HomeClient from './HomeClient';
 
