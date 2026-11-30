@@ -43,12 +43,49 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     ['', ''],
   ]);
 
+  const [timeline, setTimeline] = useState<{ year: number; event: string }[]>([]);
+
   // OCR state
   const [isExtracting, setIsExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [verificationReport, setVerificationReport] = useState<VerificationReport | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isUploadingImg, setIsUploadingImg] = useState(false);
+  const [isUploadingImg2, setIsUploadingImg2] = useState(false);
+
+  async function handleImageUpload(file: File, target: 'img' | 'img2') {
+    if (target === 'img') setIsUploadingImg(true);
+    else setIsUploadingImg2(true);
+
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('slug', formData.s || 'case');
+      fd.append('type', target);
+
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || 'Failed to upload image');
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        [target]: json.url,
+      }));
+      showToast(`${target === 'img' ? 'Cover' : 'Exhibit'} image uploaded successfully!`);
+    } catch (err: any) {
+      alert(err.message || 'Image upload error');
+    } finally {
+      if (target === 'img') setIsUploadingImg(false);
+      else setIsUploadingImg2(false);
+    }
+  }
 
   // Deep dive heading/text changes
   function handleDeepDiveChange(index: number, part: 0 | 1, val: string) {
@@ -70,12 +107,14 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       [xList[1]?.[0] || '', xList[1]?.[1] || ''],
       [xList[2]?.[0] || '', xList[2]?.[1] || ''],
     ]);
+    setTimeline(c.timeline || []);
     setVerificationReport(c.report || null);
     window.scrollTo({ top: 300, behavior: 'smooth' });
   }
 
   function handleReset() {
     setSelectedSlug(null);
+    setTimeline([]);
     setFormData({
       s: '',
       t: '',
@@ -164,9 +203,11 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     setIsSaving(true);
     try {
       const activeX = deepDives.filter(([h, t]) => h.trim() || t.trim());
+      const validTimeline = timeline.filter((item) => item.year && item.event.trim());
       const payload: Partial<CaseRecord> = {
         ...formData,
         x: activeX,
+        timeline: validTimeline.length > 0 ? validTimeline : undefined,
         report: verificationReport || formData.report,
       };
 
@@ -559,6 +600,189 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
                 />
               </div>
             ))}
+          </div>
+
+          {/* Chronological Timeline / What Changed Since */}
+          <div className="space-y-4 pt-4 border-t border-[var(--line)]">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-medium text-[var(--ink)]">Chronological Evolution (What Changed Since)</h3>
+                <p className="text-xs text-[var(--mute)]">Key legal milestones and doctrinal developments following this judgment.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTimeline((prev) => [...prev, { year: formData.y || new Date().getFullYear(), event: '' }])}
+                className="text-xs px-3 py-1.5 bg-amber-50 text-amber-900 border border-amber-300 rounded-lg hover:bg-amber-100 font-medium"
+              >
+                + Add Milestone
+              </button>
+            </div>
+            {timeline.length === 0 ? (
+              <p className="text-xs text-[var(--mute)] italic">No milestones added yet. Click &ldquo;+ Add Milestone&rdquo; to add timeline events.</p>
+            ) : (
+              <div className="space-y-2">
+                {timeline.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={item.year}
+                      onChange={(e) => {
+                        const updated = [...timeline];
+                        updated[idx].year = Number(e.target.value);
+                        setTimeline(updated);
+                      }}
+                      placeholder="Year"
+                      className="w-24 bg-white border border-[var(--line)] rounded-lg px-3 py-1.5 text-sm font-mono"
+                    />
+                    <input
+                      type="text"
+                      value={item.event}
+                      onChange={(e) => {
+                        const updated = [...timeline];
+                        updated[idx].event = e.target.value;
+                        setTimeline(updated);
+                      }}
+                      placeholder="e.g. Judgment delivered by the Constitution Bench"
+                      className="flex-1 bg-white border border-[var(--line)] rounded-lg px-3 py-1.5 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTimeline((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-xs text-red-500 hover:text-red-700 px-2 py-1"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Case Imagery & Visuals (Images Upload Option) */}
+          <div className="space-y-4 pt-4 border-t border-[var(--line)]">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-medium text-[var(--ink)]">Case Artwork &amp; Imagery</h3>
+                <p className="text-xs text-[var(--mute)]">
+                  Upload photos or posters to display in the case header and on catalog cards.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Primary Cover Image */}
+              <div className="p-4 bg-[var(--soft)] rounded-2xl border border-[var(--line)] space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--mute)]">
+                    Primary Cover Photo (Header &amp; Card Thumbnail)
+                  </label>
+                  {formData.img && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, img: '' }))}
+                      className="text-[11px] text-red-400 hover:underline"
+                    >
+                      Remove Photo
+                    </button>
+                  )}
+                </div>
+
+                {formData.img ? (
+                  <div className="relative aspect-video rounded-xl overflow-hidden border border-[var(--line)] bg-black/40">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={formData.img} alt="Cover preview" className="w-full h-full object-cover" />
+                  </div>
+                ) : (
+                  <div className="aspect-video rounded-xl border-2 border-dashed border-[var(--line)] flex flex-col items-center justify-center p-4 text-center bg-black/20">
+                    <span className="text-2xl mb-1">🖼️</span>
+                    <span className="text-xs text-[var(--mute)]">No custom photo uploaded</span>
+                    <span className="text-[11px] text-[var(--acc)] mt-1 font-mono">Will display architectural vector art</span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block w-full cursor-pointer">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={isUploadingImg}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleImageUpload(f, 'img');
+                      }}
+                      className="hidden"
+                    />
+                    <div className="w-full py-2 px-3 bg-white/10 hover:bg-white/15 border border-white/20 rounded-xl text-xs font-mono text-center text-white cursor-pointer transition-colors">
+                      {isUploadingImg ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
+                    </div>
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  value={formData.img || ''}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, img: e.target.value }))}
+                  placeholder="Or paste image URL (https://...)"
+                  className="w-full bg-white/5 border border-[var(--line)] rounded-xl px-3 py-1.5 text-xs font-mono"
+                />
+              </div>
+
+              {/* Secondary Exhibit Image */}
+              <div className="p-4 bg-[var(--soft)] rounded-2xl border border-[var(--line)] space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--mute)]">
+                    Secondary Photo / Exhibit (Optional)
+                  </label>
+                  {formData.img2 && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, img2: '' }))}
+                      className="text-[11px] text-red-400 hover:underline"
+                    >
+                      Remove Photo
+                    </button>
+                  )}
+                </div>
+
+                {formData.img2 ? (
+                  <div className="relative aspect-video rounded-xl overflow-hidden border border-[var(--line)] bg-black/40">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={formData.img2} alt="Exhibit preview" className="w-full h-full object-cover" />
+                  </div>
+                ) : (
+                  <div className="aspect-video rounded-xl border-2 border-dashed border-[var(--line)] flex flex-col items-center justify-center p-4 text-center bg-black/20">
+                    <span className="text-2xl mb-1">📷</span>
+                    <span className="text-xs text-[var(--mute)]">No secondary photo uploaded</span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block w-full cursor-pointer">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={isUploadingImg2}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleImageUpload(f, 'img2');
+                      }}
+                      className="hidden"
+                    />
+                    <div className="w-full py-2 px-3 bg-white/10 hover:bg-white/15 border border-white/20 rounded-xl text-xs font-mono text-center text-white cursor-pointer transition-colors">
+                      {isUploadingImg2 ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
+                    </div>
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  value={formData.cap || ''}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, cap: e.target.value }))}
+                  placeholder="Caption for secondary exhibit (e.g. Chief Justice reading verdict)"
+                  className="w-full bg-white/5 border border-[var(--line)] rounded-xl px-3 py-1.5 text-xs"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Verification & Review Advocate */}

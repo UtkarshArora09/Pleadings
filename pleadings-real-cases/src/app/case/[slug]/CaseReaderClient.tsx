@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import type { CaseRecord } from '../../../lib/types';
-import { showToast } from '../../../components/Toast';
+import type { CaseRecord } from '../../../lib/types.ts';
+import { showToast } from '../../../components/Toast.tsx';
 
 interface CaseReaderClientProps {
   caseRecord: CaseRecord;
@@ -32,11 +32,11 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
       if (saved.includes(caseRecord.s)) {
         saved = saved.filter((id) => id !== caseRecord.s);
         nextState = false;
-        showToast('Removed from saved cases');
+        showToast('Removed from saved');
       } else {
         saved.push(caseRecord.s);
         nextState = true;
-        showToast('Saved to your reading list');
+        showToast('Saved to your library');
       }
 
       localStorage.setItem('pl_saved', JSON.stringify(saved));
@@ -51,17 +51,22 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
     if (typeof window === 'undefined') return;
     const url = window.location.href;
     if (navigator.share) {
-      navigator.share({
-        title: `${caseRecord.t} — Pleadings`,
-        text: caseRecord.sum,
-        url,
-      }).catch(() => {});
+      navigator
+        .share({
+          title: `${caseRecord.t} — Pleadings`,
+          text: caseRecord.sum,
+          url,
+        })
+        .catch(() => {});
     } else {
-      navigator.clipboard.writeText(url).then(() => {
-        showToast('Case link copied to clipboard');
-      }).catch(() => {
-        showToast('Link: ' + url);
-      });
+      navigator.clipboard
+        .writeText(url)
+        .then(() => {
+          showToast('Link copied to clipboard');
+        })
+        .catch(() => {
+          showToast('Link: ' + url);
+        });
     }
   }
 
@@ -69,9 +74,10 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
   const waUrl = `https://wa.me/?text=${encodeURIComponent(`${caseRecord.t} — ${currentUrl}`)}`;
 
   return (
-    <div className="ch flex items-center justify-between py-2 mb-4 border-b border-[var(--line)]">
+    <div className="ch">
       <button
         type="button"
+        className="back"
         onClick={() => {
           if (window.history.length > 1) {
             router.back();
@@ -79,45 +85,43 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
             router.push('/explore');
           }
         }}
-        className="back text-sm font-medium text-[var(--mute)] hover:text-[var(--ink)] flex items-center gap-1 cursor-pointer"
       >
         ‹ Back
       </button>
 
-      <div className="flex items-center gap-2">
-        {/* Bookmark */}
+      <div style={{ display: 'flex' }}>
         <button
           type="button"
+          className={`ib ${isBookmarked ? 'on' : ''}`}
           onClick={handleToggleBookmark}
-          aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark case'}
-          className={`ib ${isBookmarked ? 'on text-[var(--acc)]' : 'text-[var(--mute)]'} hover:text-[var(--ink)] p-2 rounded-lg`}
+          aria-pressed={isBookmarked}
+          aria-label="Bookmark"
         >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill={isBookmarked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+          <svg viewBox="0 0 24 24">
             <path d="M6 3h12v18l-6-4-6 4z" />
           </svg>
         </button>
 
-        {/* WhatsApp Share */}
         <a
-          href={waUrl}
+          className="ib"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Share on WhatsApp"
-          className="ib text-[var(--mute)] hover:text-[#25D366] p-2 rounded-lg"
+          href={waUrl}
         >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-            <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm.01 1.67c2.2 0 4.26.86 5.82 2.42a8.19 8.19 0 0 1 2.41 5.82c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.19 8.19 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24z" />
+          <svg viewBox="0 0 24 24">
+            <path d="M4 20l1.3-4.2A8 8 0 1 1 8.2 18.8z" />
+            <path d="M9 9c.3 2.5 2.5 4.7 6 6" />
           </svg>
         </a>
 
-        {/* General Share */}
         <button
           type="button"
+          className="ib"
           onClick={handleShare}
-          aria-label="Share case link"
-          className="ib text-[var(--mute)] hover:text-[var(--ink)] p-2 rounded-lg"
+          aria-label="Share"
         >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg viewBox="0 0 24 24">
             <path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6" />
           </svg>
         </button>

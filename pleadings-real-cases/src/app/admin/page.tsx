@@ -8,14 +8,19 @@ export default async function AdminPage() {
   const cases = await caseStore.getAllCases();
 
   return (
-    <div className="wrap pg adm">
-      <div className="kick" style={{ marginTop: '20px' }}>
-        Editorial Backoffice
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontFamily: 'ui-monospace, monospace', color: '#D4AF37', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '8px' }}>
+          <span>🏛️</span>
+          <span>Editorial Backoffice</span>
+        </div>
+        <h1 style={{ fontSize: '28px', fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.04em', margin: '0 0 8px 0', fontFamily: 'ui-monospace, monospace' }}>
+          Case Catalog &amp; Editor Studio
+        </h1>
+        <p style={{ fontSize: '14px', color: '#a9a49a', margin: 0, lineHeight: 1.6 }}>
+          Manage published cases and drafts, upload Supreme Court judgment PDFs for verified zero-hallucination extraction, and edit timeline milestones.
+        </p>
       </div>
-      <h1>Editor Studio & Ingestion Pipeline</h1>
-      <p className="lead">
-        Upload Supreme Court judgment PDFs to auto-extract verified narratives with zero AI hallucination, or edit and publish case records to the live catalog.
-      </p>
 
       <AdminStudioClient initialCases={cases} />
     </div>

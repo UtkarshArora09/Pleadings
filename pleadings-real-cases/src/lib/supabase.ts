@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { CaseRecord } from './types';
+import type { CaseRecord } from './types.ts';
 
 function getCredentials() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
@@ -49,6 +49,163 @@ export function getSupabaseAnonClient(): SupabaseClient | null {
   return supabaseAnonClient;
 }
 
+export const PUBLIC_IMAGES_BUCKET = process.env.SUPABASE_IMAGES_BUCKET || 'case-images';
+
+export async function uploadImageToSupabase(
+  buffer: Buffer,
+  fileName: string,
+  contentType = 'image/jpeg'
+): Promise<string | null> {
+  const client = getSupabaseAdminClient();
+  if (!client) return null;
+
+  try {
+    const filePath = `cases/${fileName}`;
+    const { error } = await client.storage
+      .from(PUBLIC_IMAGES_BUCKET)
+      .upload(filePath, buffer, {
+        contentType,
+        upsert: true,
+      });
+
+    if (error) {
+      console.warn('Supabase storage upload error:', error.message);
+      return null;
+    }
+
+    const { data: publicUrlData } = client.storage.from(PUBLIC_IMAGES_BUCKET).getPublicUrl(filePath);
+    return publicUrlData?.publicUrl || null;
+  } catch (err) {
+    console.warn('Supabase upload exception:', err);
+    return null;
+  }
+}
+
+export function hydrateCase(row: any): CaseRecord {
+  const parsedData = typeof row.data === 'string' ? JSON.parse(row.data) : (row.data || {});
+
+  // Extract Title
+  const title =
+    parsedData.t ||
+    parsedData.title?.en ||
+    parsedData.title ||
+    row.title?.en ||
+    row.title ||
+    'Untitled Case';
+
+  // Extract Category
+  const category = parsedData.c || parsedData.category || parsedData.genre || 'Constitutional Law';
+
+  // Extract Year
+  const year = Number(parsedData.y || parsedData.year) || new Date().getFullYear();
+
+  // Extract Date
+  const date =
+    parsedData.d ||
+    parsedData.decisionDate ||
+    parsedData.judgmentDate ||
+    parsedData.date ||
+    String(year);
+
+  // Extract Citation
+  const citation =
+    parsedData.n ||
+    parsedData.citation ||
+    parsedData.citations?.primary ||
+    parsedData.citationNumber ||
+    '';
+
+  // Extract Bench
+  const bench =
+    parsedData.b ||
+    parsedData.bench ||
+    (Array.isArray(parsedData.judges) ? parsedData.judges.join(', ') : '') ||
+    'Supreme Court of India';
+
+  // Extract Outcome / Verdict
+  const outcome =
+    parsedData.o ||
+    parsedData.outcome ||
+    parsedData.verdict ||
+    parsedData.ratio ||
+    'Judgment Delivered';
+
+  // Extract Law
+  const law = parsedData.l || parsedData.statutes || parsedData.provisions || '';
+
+  // Extract Summary
+  const summary =
+    parsedData.sum ||
+    parsedData.summary60s ||
+    parsedData.summary ||
+    parsedData.catalogBlurb ||
+    '';
+
+  // Extract 3 Narrative Acts
+  const whatHappened =
+    parsedData.w ||
+    parsedData.whatHappened ||
+    (Array.isArray(parsedData.episodes) ? parsedData.episodes[0]?.content || parsedData.episodes[0]?.body : '') ||
+    parsedData.story ||
+    '';
+
+  const decision =
+    parsedData.r ||
+    parsedData.decision ||
+    (Array.isArray(parsedData.episodes) ? parsedData.episodes[6]?.content || parsedData.episodes[6]?.body : '') ||
+    parsedData.holding ||
+    '';
+
+  const impact =
+    parsedData.i ||
+    parsedData.impact ||
+    (Array.isArray(parsedData.episodes) ? parsedData.episodes[7]?.content || parsedData.episodes[7]?.body : '') ||
+    parsedData.precedentialEffect ||
+    '';
+
+  // Extract Slug
+  const slug = row.slug || parsedData.s || parsedData.slug;
+
+  const isPub =
+    row.publish_status === 'PUBLISHED' ||
+    row.status === 'published' ||
+    parsedData.status === 'published' ||
+    row.publish_status === 'published';
+
+  return {
+    s: slug,
+    t: title,
+    c: category,
+    y: year,
+    d: date,
+    n: citation,
+    b: bench,
+    o: outcome,
+    l: law,
+    p: parsedData.p || parsedData.rank || 99,
+    k: parsedData.k || parsedData.keywords || '',
+    sum: summary,
+    w: whatHappened,
+    r: decision,
+    i: impact,
+    src: parsedData.src || parsedData.sourceUrl || parsedData.judgmentUrl || '',
+    img: parsedData.img || parsedData.coverUrl || parsedData.heroImage || '',
+    img2: parsedData.img2 || parsedData.secondaryImage || '',
+    cap: parsedData.cap || parsedData.caption || '',
+    x: parsedData.x || [],
+    timeline: Array.isArray(parsedData.timeline) && parsedData.timeline.length > 0
+      ? parsedData.timeline
+      : Array.isArray(row.timeline) && row.timeline.length > 0
+      ? row.timeline
+      : undefined,
+    catalog_blurb: parsedData.catalog_blurb || parsedData.catalogBlurb || summary,
+    status: isPub ? 'published' : 'draft',
+    reviewed_by: row.reviewed_by || parsedData.reviewed_by,
+    created_at: row.created_at || parsedData.created_at,
+    updated_at: row.updated_at || parsedData.updated_at,
+  };
+}
+
 export async function fetchCasesFromSupabase(): Promise<CaseRecord[]> {
   const client = getSupabaseAdminClient() || getSupabaseAnonClient();
   if (!client) return [];
@@ -63,19 +220,7 @@ export async function fetchCasesFromSupabase(): Promise<CaseRecord[]> {
     return [];
   }
 
-  return data.map((row: any) => {
-    const parsedData = typeof row.data === 'string' ? JSON.parse(row.data) : (row.data || {});
-    return {
-      s: row.slug || parsedData.s,
-      ...parsedData,
-      status: row.publish_status === 'PUBLISHED' || row.status === 'published' ? 'published' : 'draft',
-      reviewed_by: row.reviewed_by || parsedData.reviewed_by,
-      report: typeof row.report === 'string' ? JSON.parse(row.report) : (row.report || parsedData.report),
-      evidence: typeof row.evidence === 'string' ? JSON.parse(row.evidence) : (row.evidence || parsedData.evidence),
-      created_at: row.created_at || parsedData.created_at,
-      updated_at: row.updated_at || parsedData.updated_at,
-    };
-  });
+  return (data as any[]).map(hydrateCase);
 }
 
 export async function fetchCaseBySlugFromSupabase(slug: string): Promise<CaseRecord | null> {
@@ -90,17 +235,7 @@ export async function fetchCaseBySlugFromSupabase(slug: string): Promise<CaseRec
 
   if (error || !data) return null;
 
-  const parsedData = typeof data.data === 'string' ? JSON.parse(data.data) : (data.data || {});
-  return {
-    s: data.slug || parsedData.s,
-    ...parsedData,
-    status: data.publish_status === 'PUBLISHED' || data.status === 'published' ? 'published' : 'draft',
-    reviewed_by: data.reviewed_by || parsedData.reviewed_by,
-    report: typeof data.report === 'string' ? JSON.parse(data.report) : (data.report || parsedData.report),
-    evidence: typeof data.evidence === 'string' ? JSON.parse(data.evidence) : (data.evidence || parsedData.evidence),
-    created_at: data.created_at || parsedData.created_at,
-    updated_at: data.updated_at || parsedData.updated_at,
-  };
+  return hydrateCase(data);
 }
 
 export async function upsertCaseToSupabase(caseItem: CaseRecord): Promise<boolean> {
@@ -120,7 +255,10 @@ export async function upsertCaseToSupabase(caseItem: CaseRecord): Promise<boolea
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = await client.from('cases').upsert(row, { onConflict: 'slug' });
+  const { error } = await client
+    .from('cases')
+    .upsert(row, { onConflict: 'slug' });
+
   if (error) {
     console.error('Supabase upsert error:', error.message);
     return false;
@@ -132,6 +270,10 @@ export async function deleteCaseFromSupabase(slug: string): Promise<boolean> {
   const client = getSupabaseAdminClient();
   if (!client) return false;
 
-  const { error } = await client.from('cases').delete().eq('slug', slug);
+  const { error } = await client
+    .from('cases')
+    .delete()
+    .eq('slug', slug);
+
   return !error;
 }

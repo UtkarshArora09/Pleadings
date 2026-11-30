@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 
 interface HeaderProps {
@@ -35,30 +34,21 @@ export default function Header({ onOpenSearch }: HeaderProps) {
     <header className="top">
       <div className="wrap">
         <Link href="/" className="logo" aria-label="Pleadings home">
-          <Image
-            src="/logo.png"
-            alt="Pleadings"
-            width={97}
-            height={26}
-            priority
-            style={{ width: 'auto', height: '26px' }}
-          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="Pleadings" width={97} height={26} />
         </Link>
         <nav className="dnav" aria-label="Main">
-          <Link href="/" className={pathname === '/' ? 'active' : ''}>
+          <Link href="/" className={pathname === '/' ? 'on' : ''}>
             Home
           </Link>
-          <Link href="/explore" className={pathname.startsWith('/explore') ? 'active' : ''}>
+          <Link href="/explore" className={pathname.startsWith('/explore') ? 'on' : ''}>
             Explore
           </Link>
-          <Link href="/saved" className={pathname.startsWith('/saved') ? 'active' : ''}>
+          <Link href="/saved" className={pathname.startsWith('/saved') ? 'on' : ''}>
             Saved
           </Link>
-          <Link href="/about" className={pathname.startsWith('/about') ? 'active' : ''}>
+          <Link href="/about" className={pathname.startsWith('/about') ? 'on' : ''}>
             About
-          </Link>
-          <Link href="/admin" className={pathname.startsWith('/admin') ? 'active' : ''}>
-            Admin
           </Link>
         </nav>
         <div className="sp" />
@@ -69,22 +59,18 @@ export default function Header({ onOpenSearch }: HeaderProps) {
             if (onOpenSearch) onOpenSearch();
             else window.dispatchEvent(new CustomEvent('pleadings_open_search'));
           }}
-          aria-label="Search cases"
+          aria-label="Search"
         >
-          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="2">
+          <svg viewBox="0 0 24 24">
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-4-4" />
           </svg>
         </button>
-        <Link href="/saved" className="ib relative" aria-label="Saved cases">
-          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="2">
+        <Link href="/saved" className="ib" aria-label="Saved cases">
+          <svg viewBox="0 0 24 24">
             <path d="M6 3h12v18l-6-4-6 4z" />
           </svg>
-          {savedCount > 0 && (
-            <span className="cnt" aria-label={`${savedCount} saved cases`}>
-              {savedCount}
-            </span>
-          )}
+          {savedCount > 0 && <span className="cnt">{savedCount}</span>}
         </Link>
       </div>
     </header>

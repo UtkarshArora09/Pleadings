@@ -1,12 +1,12 @@
-import { CaseRecord } from './types';
-import { INITIAL_CASES } from './initialCases';
+import type { CaseRecord } from './types.ts';
+import { INITIAL_CASES } from './initialCases.ts';
 import {
   isSupabaseConfigured,
   fetchCasesFromSupabase,
   fetchCaseBySlugFromSupabase,
   upsertCaseToSupabase,
   deleteCaseFromSupabase,
-} from './supabase';
+} from './supabase.ts';
 
 let inMemoryStore: CaseRecord[] = [...INITIAL_CASES];
 let lastSyncTime = 0;
@@ -94,6 +94,7 @@ export const CaseStore = {
       x: record.x || [],
       img: record.img || '',
       img2: record.img2 || '',
+      timeline: record.timeline,
       status: record.status || 'draft',
       reviewed_by: record.reviewed_by || null,
       evidence: record.evidence || null,

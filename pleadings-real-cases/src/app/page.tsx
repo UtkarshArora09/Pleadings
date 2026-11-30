@@ -1,19 +1,19 @@
 import React from 'react';
 import Link from 'next/link';
-import { caseStore } from '../lib/caseStore';
-import CaseCard from '../components/CaseCard';
-import { estimateReadTime } from '../lib/readTime';
-import { CATEGORIES } from '../lib/types';
-import HomeClient from './HomeClient';
+import { caseStore } from '../lib/caseStore.ts';
+import CaseCard from '../components/CaseCard.tsx';
+import { estimateReadTime } from '../lib/readTime.ts';
+import { CATEGORIES } from '../lib/types.ts';
+import HomeClient from './HomeClient.tsx';
 
 export const revalidate = 60;
 
-const SITUATIONS = [
-  { question: 'What happens if an FIR is filed against me?', query: 'fir arrest' },
-  { question: 'Can a divorced wife claim maintenance?', query: 'maintenance' },
-  { question: 'Can a daughter claim ancestral property?', query: 'daughter' },
-  { question: 'Is my privacy a fundamental right?', query: 'privacy' },
-  { question: 'Can I take a doctor to a consumer forum?', query: 'doctor' },
+const SIT = [
+  ['What happens if an FIR is filed against me?', 'fir arrest'],
+  ['Can a divorced wife claim maintenance?', 'maintenance'],
+  ['Can a daughter claim ancestral property?', 'daughter'],
+  ['Is my privacy a fundamental right?', 'privacy'],
+  ['Can I take a doctor to a consumer forum?', 'doctor'],
 ];
 
 export default async function HomePage() {
@@ -23,30 +23,48 @@ export default async function HomePage() {
 
   return (
     <div className="wrap">
-      {/* Client-side search and hero trigger */}
+      {/* Hero with Search Button & Modal */}
       <HomeClient cases={cases} />
 
-      {/* Featured Case Banner */}
+      {/* Featured Case */}
       {featured && (
-        <Link href={`/case/${featured.s}`} className="feat group relative">
+        <Link className="feat" href={`/case/${featured.s}`}>
+          {featured.img && (
+            <div
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: '45%',
+                opacity: 0.22,
+                backgroundImage: `url(${featured.img})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                pointerEvents: 'none',
+                maskImage: 'linear-gradient(to right, transparent, black)',
+                WebkitMaskImage: 'linear-gradient(to right, transparent, black)',
+              }}
+            />
+          )}
           <span className="yr" aria-hidden="true">
             {featured.y}
           </span>
-          <div className="kick">Featured Case</div>
+          <div className="kick">Featured case</div>
           <h2>{featured.t}</h2>
           <p>{featured.sum}</p>
           <div className="meta">
             Supreme Court of India · {featured.y} · {featured.c} · {estimateReadTime(featured)} min read
           </div>
-          <span className="rd">Read the case →</span>
+          <span className="rd">Read the case</span>
         </Link>
       )}
 
       {/* Latest Case Stories */}
       <section className="s">
         <div className="sh">
-          <h2>Latest Case Stories</h2>
-          <Link href="/explore">All cases →</Link>
+          <h2>Latest case stories</h2>
+          <Link href="/explore">All cases</Link>
         </div>
         <div className="list g">
           {latest.map((c) => (
@@ -58,11 +76,11 @@ export default async function HomePage() {
       {/* Explore by Category */}
       <section className="s">
         <div className="sh">
-          <h2>Explore by Category</h2>
+          <h2>Explore by category</h2>
         </div>
         <div className="chips" role="group" aria-label="Categories">
           {CATEGORIES.map((cat: string) => (
-            <Link key={cat} href={`/explore?category=${encodeURIComponent(cat)}`} className="chip">
+            <Link key={cat} className="chip" href={`/explore?cat=${encodeURIComponent(cat)}`}>
               {cat}
             </Link>
           ))}
@@ -72,43 +90,28 @@ export default async function HomePage() {
       {/* Explore by Situation */}
       <section className="s">
         <div className="sh">
-          <h2>Explore by Real-Life Situation</h2>
+          <h2>Explore by situation</h2>
         </div>
-        <div className="sit-grid">
-          {SITUATIONS.map((sit) => (
-            <Link
-              key={sit.query}
-              href={`/explore?q=${encodeURIComponent(sit.query)}`}
-              className="sit-card"
-            >
-              <div className="kick">Common Legal Question</div>
-              <h3>{sit.question}</h3>
-              <div className="meta">Find landmark judgments →</div>
+        <div>
+          {SIT.map(([question, query]) => (
+            <Link key={query} className="q" href={`/explore?q=${encodeURIComponent(query)}`}>
+              <span>{question}</span>
+              <span>›</span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Mission & Verification Guarantee */}
-      <section className="s mb-16">
-        <div className="bg-[var(--soft)] p-8 md:p-12 rounded-3xl border border-[var(--line)]">
-          <div className="kick">Zero Hallucination Guarantee</div>
-          <h2 className="text-2xl md:text-3xl font-normal text-[var(--ink)] mb-4">
-            Law explained in plain English, with zero AI interference.
-          </h2>
-          <p className="text-[var(--mute)] max-w-2xl text-base md:text-lg mb-6 leading-relaxed">
-            Every judgment summary on Pleadings is strictly verified against verbatim quotes from the official judgment. We never allow AI to invent facts, dates, or legal holdings.
-          </p>
-          <div className="flex flex-wrap gap-4">
-            <Link href="/about" className="btn ghost">
-              Read Our Verification Standard
-            </Link>
-            <Link href="/admin" className="btn">
-              Editor Studio & OCR
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* About Section matching original prototype */}
+      <div className="about-s">
+        <h2>Understand your rights through real cases.</h2>
+        <p>
+          Pleadings turns complex court judgments into plain, natural English stories that any citizen can read and verify.
+        </p>
+        <Link className="btn" href="/about">
+          About Pleadings
+        </Link>
+      </div>
     </div>
   );
 }

@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import type { CaseRecord } from '../lib/types';
-import SearchModal from '../components/SearchModal';
+import type { CaseRecord } from '../lib/types.ts';
+import SearchModal from '../components/SearchModal.tsx';
 
 interface HomeClientProps {
   cases: CaseRecord[];
@@ -31,19 +31,19 @@ export default function HomeClient({ cases }: HomeClientProps) {
           <p>Real court cases. Simple explanations. A better understanding of Indian law.</p>
           <button
             type="button"
-            className="sbox w-full text-left cursor-pointer"
+            className="sbox"
             onClick={() => setSearchOpen(true)}
             aria-label="Search cases"
           >
-            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" strokeWidth="2" className="text-[var(--mute)]">
+            <svg viewBox="0 0 24 24">
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-4-4" />
             </svg>
-            <span>Search cases, courts, topics or judgments…</span>
+            Search cases, courts, topics or judgments…
           </button>
-          <div style={{ marginTop: '14px' }}>
-            <Link href="/explore" className="btn ghost inline-block">
-              Explore all cases →
+          <div style={{ marginTop: '12px' }}>
+            <Link className="btn ghost" href="/explore">
+              Explore cases
             </Link>
           </div>
         </div>

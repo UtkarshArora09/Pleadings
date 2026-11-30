@@ -1,98 +1,40 @@
 import React from 'react';
-import Link from 'next/link';
 
 export const metadata = {
-  title: 'About Pleadings — Editorial Mandate & Zero Hallucination',
-  description: 'Our mission to translate Indian landmark judgments into humanized, accurate stories with verifiable proof.',
+  title: 'About Pleadings — The case. Clearly told.',
+  description: 'Indian court cases explained in plain, natural English.',
 };
 
 export default function AboutPage() {
   return (
     <div className="wrap pg">
-      <div className="kick">Our Editorial Mandate</div>
-      <h1>About Pleadings</h1>
+      <div className="kick">About Pleadings</div>
+      <h1>The case. Clearly told.</h1>
       <p className="lead">
-        Indian law is profound, but it is locked behind hundreds of pages of complex, Latin-heavy legal prose. Pleadings translates landmark Supreme Court judgments into clean, humanized English stories that any citizen can understand.
+        Indian court judgments decide fundamental rights, corporate battles, family inheritances and criminal trials. But they are written in dense legal language, often running hundreds of pages.
       </p>
 
-      <div className="space-y-12 my-12">
-        <section className="bg-[var(--soft)] p-8 md:p-12 rounded-3xl border border-[var(--line)]">
-          <div className="kick text-[var(--acc)]">The Core Principle</div>
-          <h2 className="text-2xl md:text-3xl font-normal text-[var(--ink)] mb-4">
-            Zero Hallucination. Verifiable Truth.
-          </h2>
-          <p className="text-base md:text-lg text-[var(--ink)] leading-relaxed mb-6">
-            In legal publishing, getting a holding slightly wrong can mislead an entire audience. That is why Pleadings enforces a strict zero-hallucination verification pipeline on every case ingested.
-          </p>
+      <div className="about">
+        <p>
+          Pleadings was created to make landmark Indian court cases readable and accessible to anyone — law students, advocates, litigants, and curious citizens.
+        </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[var(--line)]">
-            <div>
-              <h4 className="font-semibold text-base mb-2">1. Verbatim Quote Evidence</h4>
-              <p className="text-sm text-[var(--mute)] leading-relaxed">
-                Every factual claim and holding must correspond to a verified, word-for-word quote extracted directly from the official Supreme Court PDF judgment.
-              </p>
-            </div>
-            <div>
-              <h4 className="font-semibold text-base mb-2">2. Strict Numerical Verification</h4>
-              <p className="text-sm text-[var(--mute)] leading-relaxed">
-                Dates, compensation amounts, section numbers, and year references are cross-matched with the primary source. Numbers cannot be invented.
-              </p>
-            </div>
-            <div>
-              <h4 className="font-semibold text-base mb-2">3. Humanized, Simple English</h4>
-              <p className="text-sm text-[var(--mute)] leading-relaxed">
-                Complex legalese is broken down into simple, accessible sentences without losing the precise nuance of the court&apos;s ratio decidendi.
-              </p>
-            </div>
-            <div>
-              <h4 className="font-semibold text-base mb-2">4. Reviewing Advocate Accountability</h4>
-              <p className="text-sm text-[var(--mute)] leading-relaxed">
-                No draft case can be published to the live catalog without an advocate review check and verified Bar Council enrolment reference.
-              </p>
-            </div>
-          </div>
-        </section>
+        <h2>How we write each case</h2>
+        <p>Every case is broken into a predictable, easy-to-read structure:</p>
+        <p>• <strong>The case in 60 seconds:</strong> A quick summary of what the case was about and what the court decided.</p>
+        <p>• <strong>What happened:</strong> The human story and factual dispute that brought the parties to court.</p>
+        <p>• <strong>What did the court decide:</strong> The key legal ruling and reasons given by the judges.</p>
+        <p>• <strong>Why it matters:</strong> How the judgment changes Indian law or affects ordinary people.</p>
+        <p>• <strong>At a glance:</strong> The essential details — court, date, bench, citation and key laws.</p>
 
-        <section className="space-y-6">
-          <h2 className="text-2xl font-normal text-[var(--ink)]">How Every Story is Structured</h2>
-          <div className="space-y-4">
-            <div className="p-6 bg-white rounded-2xl border border-[var(--line)] shadow-sm">
-              <span className="text-xs font-mono uppercase text-[var(--acc)] font-semibold block mb-1">Layer 1</span>
-              <h3 className="text-lg font-medium text-[var(--ink)] mb-1">The 60-Second Verdict</h3>
-              <p className="text-sm text-[var(--mute)] leading-relaxed">
-                A punchy 2-to-3 sentence overview that answers: what was the conflict, who won, and what is the rule of law?
-              </p>
-            </div>
+        <h2>Editorial standards</h2>
+        <p>
+          Cases are curated based on legal importance and real-world impact. While we simplify the language, we work to stay faithful to the judgment text and legal principles. Summaries are for educational purposes and do not constitute legal advice.
+        </p>
 
-            <div className="p-6 bg-white rounded-2xl border border-[var(--line)] shadow-sm">
-              <span className="text-xs font-mono uppercase text-[var(--acc)] font-semibold block mb-1">Layer 2</span>
-              <h3 className="text-lg font-medium text-[var(--ink)] mb-1">The 3-Act Narrative</h3>
-              <p className="text-sm text-[var(--mute)] leading-relaxed">
-                01 The Dispute (the real-life human facts), 02 The Decision (how the court reasoned through the law), and 03 The Impact (why this changes Indian law for everyday citizens).
-              </p>
-            </div>
-
-            <div className="p-6 bg-white rounded-2xl border border-[var(--line)] shadow-sm">
-              <span className="text-xs font-mono uppercase text-[var(--acc)] font-semibold block mb-1">Layer 3</span>
-              <h3 className="text-lg font-medium text-[var(--ink)] mb-1">Dossier & Official Source</h3>
-              <p className="text-sm text-[var(--mute)] leading-relaxed">
-                Complete bench composition, citations (SCC, AIR), constitutional articles, and direct links to unedited registry judgments.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="p-8 bg-[var(--soft)] rounded-3xl border border-[var(--line)] flex flex-col md:flex-row items-center justify-between gap-6">
-          <div>
-            <h3 className="text-xl font-normal mb-1">Ready to explore?</h3>
-            <p className="text-sm text-[var(--mute)]">
-              Browse our curated library of landmark Supreme Court rulings.
-            </p>
-          </div>
-          <Link href="/explore" className="btn whitespace-nowrap">
-            Explore the library →
-          </Link>
-        </section>
+        <div className="note">
+          Have feedback on a case, or a landmark judgment you want covered? Contact our editorial team.
+        </div>
       </div>
     </div>
   );
