@@ -277,3 +277,44 @@ export async function deleteCaseFromSupabase(slug: string): Promise<boolean> {
 
   return !error;
 }
+
+export async function saveSubmissionToSupabase(submission: {
+  id: string;
+  submittedAt: string;
+  advocate: {
+    name: string;
+    barCouncilNo: string;
+    barAssociation: string;
+    email: string;
+    phone: string;
+    designation: string;
+  };
+  caseDetails: Record<string, unknown>;
+  status: string;
+}): Promise<boolean> {
+  const client = getSupabaseAdminClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('advocate_submissions').insert({
+      id: submission.id,
+      advocate_name: submission.advocate.name,
+      bar_council_no: submission.advocate.barCouncilNo,
+      bar_association: submission.advocate.barAssociation,
+      email: submission.advocate.email,
+      phone: submission.advocate.phone,
+      designation: submission.advocate.designation,
+      case_title: String(submission.caseDetails.title || ''),
+      court: String(submission.caseDetails.court || ''),
+      year: String(submission.caseDetails.year || ''),
+      citation: String(submission.caseDetails.citation || ''),
+      payload: submission,
+      status: submission.status,
+      submitted_at: submission.submittedAt,
+    });
+    if (!error) return true;
+  } catch (e) {
+    console.warn('Could not insert into advocate_submissions table:', e);
+  }
+  return false;
+}

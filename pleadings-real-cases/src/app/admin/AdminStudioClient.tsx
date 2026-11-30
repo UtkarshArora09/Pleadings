@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import type { CaseRecord, VerificationReport } from '../../lib/types';
 import { CATEGORIES } from '../../lib/types';
 import { showToast } from '../../components/Toast';
@@ -12,6 +13,10 @@ interface AdminStudioClientProps {
 export default function AdminStudioClient({ initialCases }: AdminStudioClientProps) {
   const [cases, setCases] = useState<CaseRecord[]>(initialCases);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+
+  // Filter & Search states
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Form states
   const [formData, setFormData] = useState<Partial<CaseRecord>>({
@@ -35,6 +40,9 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     reviewing_advocate: '',
     bar_enrolment_number: '',
     status: 'draft',
+    img: '',
+    img2: '',
+    cap: '',
   });
 
   const [deepDives, setDeepDives] = useState<Array<[string, string]>>([
@@ -53,6 +61,29 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
   const [isPublishing, setIsPublishing] = useState(false);
   const [isUploadingImg, setIsUploadingImg] = useState(false);
   const [isUploadingImg2, setIsUploadingImg2] = useState(false);
+
+  // Statistics
+  const totalCases = cases.length;
+  const publishedCases = cases.filter((c) => c.status === 'published').length;
+  const draftCases = totalCases - publishedCases;
+
+  // Filtered cases
+  const filteredCases = cases.filter((c) => {
+    const matchesStatus =
+      filterStatus === 'ALL' ||
+      (filterStatus === 'PUBLISHED' && c.status === 'published') ||
+      (filterStatus === 'DRAFT' && c.status !== 'published');
+
+    const q = searchQuery.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      c.t.toLowerCase().includes(q) ||
+      (c.n && c.n.toLowerCase().includes(q)) ||
+      (c.c && c.c.toLowerCase().includes(q)) ||
+      String(c.y).includes(q);
+
+    return matchesStatus && matchesSearch;
+  });
 
   async function handleImageUpload(file: File, target: 'img' | 'img2') {
     if (target === 'img') setIsUploadingImg(true);
@@ -87,7 +118,6 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     }
   }
 
-  // Deep dive heading/text changes
   function handleDeepDiveChange(index: number, part: 0 | 1, val: string) {
     const updated = [...deepDives] as Array<[string, string]>;
     updated[index][part] = val;
@@ -109,7 +139,9 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     ]);
     setTimeline(c.timeline || []);
     setVerificationReport(c.report || null);
-    window.scrollTo({ top: 300, behavior: 'smooth' });
+
+    const el = document.getElementById('case-editor-form');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
   }
 
   function handleReset() {
@@ -136,6 +168,9 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       reviewing_advocate: '',
       bar_enrolment_number: '',
       status: 'draft',
+      img: '',
+      img2: '',
+      cap: '',
     });
     setDeepDives([
       ['', ''],
@@ -145,55 +180,48 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     setVerificationReport(null);
   }
 
-  // Handle PDF Drag & Drop / File select
   async function handlePdfUpload(file: File) {
     setIsExtracting(true);
     setExtractError(null);
     setVerificationReport(null);
 
     try {
-      const body = new FormData();
-      body.append('file', file);
+      const fd = new FormData();
+      fd.append('file', file);
 
       const res = await fetch('/api/admin/extract', {
         method: 'POST',
-        body,
+        body: fd,
       });
 
       const json = await res.json();
       if (!json.success) {
-        throw new Error(json.error || 'Failed to extract judgment');
+        throw new Error(json.error || 'Failed to extract judgment text');
       }
 
-      const extracted: CaseRecord = json.data;
-      setFormData((prev) => ({
-        ...prev,
-        ...extracted,
-        s: extracted.s || prev.s,
-      }));
+      const rec: CaseRecord = json.record;
+      setFormData(rec);
+      setVerificationReport(json.report);
+      setSelectedSlug(null);
 
-      const xList = extracted.x || [];
+      const xList = rec.x || [];
       setDeepDives([
         [xList[0]?.[0] || '', xList[0]?.[1] || ''],
         [xList[1]?.[0] || '', xList[1]?.[1] || ''],
         [xList[2]?.[0] || '', xList[2]?.[1] || ''],
       ]);
-
-      if (json.report) {
-        setVerificationReport(json.report);
-      }
+      setTimeline(rec.timeline || []);
 
       showToast('PDF extracted and verified successfully!');
+      const el = document.getElementById('case-editor-form');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
     } catch (err: any) {
-      console.error(err);
-      setExtractError(err.message || 'Error extracting PDF');
-      showToast('Extraction failed');
+      setExtractError(err.message || 'Error processing PDF');
     } finally {
       setIsExtracting(false);
     }
   }
 
-  // Save case (Draft or update)
   async function handleSave() {
     if (!formData.t || !formData.c) {
       alert('Case title and category are required.');
@@ -245,7 +273,6 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     }
   }
 
-  // Publish case
   async function handlePublish() {
     if (!selectedSlug) {
       alert('Please save the case as a draft first before publishing.');
@@ -279,7 +306,6 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     }
   }
 
-  // Delete case
   async function handleDelete(slug: string) {
     if (!confirm('Are you sure you want to delete this case?')) return;
 
@@ -296,7 +322,6 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     }
   }
 
-  // Copy JSON backup
   function handleCopyJson() {
     navigator.clipboard.writeText(JSON.stringify(cases, null, 2)).then(() => {
       showToast('All case records copied to clipboard as JSON');
@@ -304,134 +329,147 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
   }
 
   return (
-    <div className="space-y-10 my-8">
-      {/* 1. PDF OCR Ingestion Dropzone */}
-      <div className="p-8 bg-[var(--soft)] border-2 border-dashed border-[var(--line)] rounded-3xl text-center relative hover:border-[var(--acc)] transition-colors">
-        <input
-          type="file"
-          accept=".pdf"
-          disabled={isExtracting}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handlePdfUpload(f);
-          }}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
-        />
-        <div className="max-w-md mx-auto pointer-events-none">
-          <div className="w-12 h-12 mx-auto mb-3 text-[var(--mute)]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="12" y1="18" x2="12" y2="12" />
-              <line x1="9" y1="15" x2="15" y2="15" />
-            </svg>
-          </div>
-          <h3 className="text-lg font-medium text-[var(--ink)] mb-1">
-            {isExtracting ? 'Analyzing PDF & Verifying Evidence…' : 'Drop Supreme Court PDF Judgment'}
-          </h3>
-          <p className="text-xs text-[var(--mute)]">
-            {isExtracting
-              ? 'Extracting ratio decidendi, verifying quotes against original judgment text…'
-              : 'Auto-extracts verified 60s summary, 3 acts, deep dives, catalog blurb & citations'}
-          </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+      {/* 1. Metrics Ribbon */}
+      <div className="adm-stats">
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">Total Ingested Cases</span>
+          <span className="adm-stat-val gold">{totalCases}</span>
+        </div>
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">Published to Public</span>
+          <span className="adm-stat-val emerald">{publishedCases}</span>
+        </div>
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">Drafts in Editorial Review</span>
+          <span className="adm-stat-val" style={{ color: '#fbbf24' }}>{draftCases}</span>
+        </div>
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">Legal Categories Covered</span>
+          <span className="adm-stat-val" style={{ color: '#38bdf8' }}>{CATEGORIES.length}</span>
         </div>
       </div>
 
-      {extractError && (
-        <div className="p-4 bg-red-50 text-red-700 rounded-xl text-sm border border-red-200">
-          {extractError}
-        </div>
-      )}
-
-      {/* Verification Report Badge / Card */}
-      {verificationReport && (
+      {/* 2. PDF Judgment Dropzone */}
+      <div className="adm-panel" style={{ padding: '24px' }}>
         <div
-          className={`p-6 rounded-2xl border ${
-            (verificationReport.score ?? 0) >= 80
-              ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
-              : 'bg-amber-50/60 border-amber-200 text-amber-900'
-          }`}
+          className="adm-dropzone"
+          onClick={() => {
+            const input = document.getElementById('admin-pdf-input');
+            if (input) input.click();
+          }}
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-sm uppercase tracking-wider">
-                Evidence Verification
-              </span>
-              <span
-                className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                  (verificationReport.score ?? 0) >= 80 ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900'
-                }`}
-              >
-                Score: {verificationReport.score ?? 100}%
-              </span>
-            </div>
-            <span className="text-xs font-mono">
-              {verificationReport.verifiedQuotes ?? 0} / {verificationReport.totalQuotes ?? 0} quotes verified verbatim
-            </span>
-          </div>
-          {verificationReport.unverifiedQuotes && verificationReport.unverifiedQuotes.length > 0 && (
-            <div className="mt-2 text-xs space-y-1">
-              <p className="font-semibold text-amber-800">Unverified quotes flagged for review:</p>
-              <ul className="list-disc pl-5 space-y-0.5">
-                {verificationReport.unverifiedQuotes.map((uq: string, idx: number) => (
-                  <li key={idx} className="font-mono text-[11px]">
-                    &ldquo;{uq}&rdquo;
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
+          <input
+            id="admin-pdf-input"
+            type="file"
+            accept=".pdf"
+            disabled={isExtracting}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handlePdfUpload(f);
+            }}
+            style={{ display: 'none' }}
+          />
 
-      {/* 2. Case Record Editor Form */}
-      <div className="bg-white p-6 md:p-8 rounded-3xl border border-[var(--line)] shadow-sm space-y-6">
-        <div className="flex items-center justify-between border-b border-[var(--line)] pb-4">
+          <div style={{ maxWidth: '500px', margin: '0 auto', pointerEvents: 'none' }}>
+            <div style={{ width: '48px', height: '48px', margin: '0 auto 12px', color: '#D4AF37' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" style={{ width: '100%', height: '100%' }}>
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="12" y1="18" x2="12" y2="12" />
+                <line x1="9" y1="15" x2="15" y2="15" />
+              </svg>
+            </div>
+            <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#ffffff', margin: '0 0 6px 0', fontFamily: 'ui-monospace, monospace' }}>
+              {isExtracting ? 'Analyzing PDF & Verifying Quotes…' : 'Drop Supreme Court PDF Judgment Here'}
+            </h3>
+            <p style={{ fontSize: '13px', color: '#a9a49a', margin: 0, lineHeight: 1.5 }}>
+              {isExtracting
+                ? 'Parsing verbatim legal record, checking citations against source text…'
+                : 'Auto-extracts verified 60s summary, 3 acts, deep dives, catalog blurb & citations.'}
+            </p>
+          </div>
+        </div>
+
+        {extractError && (
+          <div style={{ marginTop: '16px', padding: '14px', backgroundColor: 'rgba(180, 20, 20, 0.25)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '6px', fontSize: '13px', color: '#fca5a5' }}>
+            {extractError}
+          </div>
+        )}
+
+        {verificationReport && (
+          <div style={{ marginTop: '16px', padding: '16px 20px', backgroundColor: (verificationReport.score ?? 0) >= 80 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)', border: `1px solid ${(verificationReport.score ?? 0) >= 80 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`, borderRadius: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: (verificationReport.score ?? 0) >= 80 ? '#34d399' : '#fbbf24' }}>
+                Evidence Verification Score: {verificationReport.score ?? 100}%
+              </span>
+              <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: '#a9a49a' }}>
+                {verificationReport.verifiedQuotes ?? 0} / {verificationReport.totalQuotes ?? 0} verbatim quotes verified
+              </span>
+            </div>
+            {verificationReport.unverifiedQuotes && verificationReport.unverifiedQuotes.length > 0 && (
+              <div style={{ marginTop: '8px', fontSize: '12px', color: '#fcd34d' }}>
+                <p style={{ margin: '0 0 4px 0', fontWeight: 600 }}>Unverified phrases flagged for editorial review:</p>
+                <ul style={{ margin: 0, paddingLeft: '20px' }}>
+                  {verificationReport.unverifiedQuotes.map((uq: string, idx: number) => (
+                    <li key={idx} style={{ fontFamily: 'ui-monospace, monospace', fontSize: '11px' }}>
+                      &ldquo;{uq}&rdquo;
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 3. Case Record Editor Form */}
+      <div id="case-editor-form" className="adm-panel">
+        <div className="adm-panel-header">
           <div>
-            <span className="text-xs font-mono uppercase text-[var(--acc)] font-semibold">
-              {selectedSlug ? 'Editing Case Record' : 'Create New Case Record'}
-            </span>
-            <h2 className="text-xl font-medium text-[var(--ink)]">
-              {formData.t || 'Untitled Judgment'}
+            <div style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: '#D4AF37', marginBottom: '4px' }}>
+              {selectedSlug ? 'Editing Case Record' : 'Compose New Case Record'}
+            </div>
+            <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              {formData.t || 'Untitled Supreme Court Judgment'}
             </h2>
           </div>
-          {formData.status && (
-            <span
-              className={`text-xs uppercase font-bold px-3 py-1 rounded-full ${
-                formData.status === 'published'
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-amber-100 text-amber-800'
-              }`}
-            >
-              {formData.status}
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span className={`adm-pill ${formData.status === 'published' ? 'adm-pill-pub' : 'adm-pill-draft'}`}>
+              ● {formData.status || 'draft'}
             </span>
-          )}
+            {selectedSlug && (
+              <Link
+                href={`/case/${selectedSlug}`}
+                target="_blank"
+                className="adm-btn-secondary"
+                style={{ fontSize: '11px', padding: '6px 12px', textDecoration: 'none' }}
+              >
+                View Live ↗
+              </Link>
+            )}
+          </div>
         </div>
 
-        {/* Basic Fields */}
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-              Case Title *
-            </label>
+        {/* Section A: Core Metadata */}
+        <div>
+          <div className="adm-form-group">
+            <label className="adm-label">Case Title *</label>
             <input
               type="text"
               value={formData.t || ''}
               onChange={(e) => setFormData({ ...formData, t: e.target.value })}
-              className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-base focus:outline-none"
               placeholder="e.g. Justice K.S. Puttaswamy (Retd.) v. Union of India"
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                Legal Category *
-              </label>
+          <div className="adm-grid-3">
+            <div className="adm-form-group">
+              <label className="adm-label">Legal Category *</label>
               <select
                 value={formData.c || 'Constitutional Law'}
                 onChange={(e) => setFormData({ ...formData, c: e.target.value as any })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-3 py-2.5 text-sm focus:outline-none"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -441,387 +479,358 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                Year
-              </label>
+            <div className="adm-form-group">
+              <label className="adm-label">Year *</label>
               <input
                 type="number"
-                value={formData.y || 2024}
+                value={formData.y || new Date().getFullYear()}
                 onChange={(e) => setFormData({ ...formData, y: Number(e.target.value) })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                Judgment Date
-              </label>
+            <div className="adm-form-group">
+              <label className="adm-label">Judgment Date</label>
               <input
                 type="text"
                 value={formData.d || ''}
                 onChange={(e) => setFormData({ ...formData, d: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none"
                 placeholder="e.g. 24 August 2017"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                Law Report Citation
-              </label>
+          <div className="adm-grid-2">
+            <div className="adm-form-group">
+              <label className="adm-label">Citation &amp; Law Report</label>
               <input
                 type="text"
                 value={formData.n || ''}
                 onChange={(e) => setFormData({ ...formData, n: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none font-mono"
                 placeholder="e.g. (2017) 10 SCC 1"
+                style={{ fontFamily: 'ui-monospace, monospace' }}
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                Bench Composition
-              </label>
+            <div className="adm-form-group">
+              <label className="adm-label">Bench Composition</label>
               <input
                 type="text"
                 value={formData.b || ''}
                 onChange={(e) => setFormData({ ...formData, b: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none"
                 placeholder="e.g. Nine-judge Constitution Bench"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-              Verdict / Outcome At a Glance
-            </label>
+          <div className="adm-form-group">
+            <label className="adm-label">Verdict / Outcome At a Glance</label>
             <input
               type="text"
               value={formData.o || ''}
               onChange={(e) => setFormData({ ...formData, o: e.target.value })}
-              className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none font-medium"
               placeholder="e.g. Right to privacy held fundamental under Article 21"
             />
           </div>
+        </div>
 
-          {/* Catalog Blurb / Story Hook - explicitly requested! */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-              Catalog Blurb / Story Hook (Displayed on reel cards & search)
-            </label>
+        <hr className="adm-divider" />
+
+        {/* Section B: Story Blurb & Summary */}
+        <div>
+          <div className="adm-form-group">
+            <label className="adm-label">Catalog Story Blurb (Reel &amp; Card Hook)</label>
             <textarea
               rows={2}
               value={formData.catalog_blurb || ''}
               onChange={(e) => setFormData({ ...formData, catalog_blurb: e.target.value })}
-              className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2 text-sm focus:outline-none"
-              placeholder="A punchy 1-3 sentence overview in simple, natural English explaining the core conflict and holding."
+              placeholder="A punchy 1-2 sentence overview in plain English explaining the central conflict and historic rule."
             />
+            <span className="adm-help">Displayed prominently on card decks and search results.</span>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-              The Case in 60 Seconds (Summary)
-            </label>
+          <div className="adm-form-group">
+            <label className="adm-label">The Case in 60 Seconds (Executive Summary)</label>
             <textarea
               rows={3}
               value={formData.sum || ''}
               onChange={(e) => setFormData({ ...formData, sum: e.target.value })}
-              className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none"
-              placeholder="Comprehensive high-retention summary of the ruling."
+              placeholder="Crisp high-retention breakdown of what happened and what the court ruled."
             />
           </div>
+        </div>
 
-          {/* 3 Narratives */}
-          <div className="space-y-4 pt-4 border-t border-[var(--line)]">
-            <h3 className="text-base font-medium text-[var(--ink)]">3-Act Story Narrative</h3>
+        <hr className="adm-divider" />
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                01 · What happened? (The Dispute)
-              </label>
+        {/* Section C: 3-Act Narrative */}
+        <div>
+          <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0' }}>
+              3-Act Narrative Arc
+            </h3>
+            <p className="adm-help" style={{ margin: 0 }}>
+              The signature 3-act storytelling format from the Pleadings editorial standard.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="adm-form-group">
+              <label className="adm-label">01 · What happened? (The Dispute)</label>
               <textarea
                 rows={4}
                 value={formData.w || ''}
                 onChange={(e) => setFormData({ ...formData, w: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none leading-relaxed"
-                placeholder="The human facts, what triggered the dispute, and what claims were made."
+                placeholder="Human background facts, origin of the dispute, and what claims were brought before court."
+                style={{ lineHeight: 1.6 }}
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                02 · What did the court decide? (The Decision)
-              </label>
+            <div className="adm-form-group">
+              <label className="adm-label">02 · What did the court decide? (The Decision)</label>
               <textarea
                 rows={4}
                 value={formData.r || ''}
                 onChange={(e) => setFormData({ ...formData, r: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none leading-relaxed"
-                placeholder="The legal reasoning, interpretation of statutes, and ratio decidendi."
+                placeholder="The legal reasoning, interpretation of statutory provisions, and authoritative ratio decidendi."
+                style={{ lineHeight: 1.6 }}
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                03 · Why does it matter? (The Impact)
-              </label>
+            <div className="adm-form-group">
+              <label className="adm-label">03 · Why does it matter? (The Impact)</label>
               <textarea
                 rows={3}
                 value={formData.i || ''}
                 onChange={(e) => setFormData({ ...formData, i: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none leading-relaxed"
-                placeholder="Precedential impact, binding effect under Article 141, and practical takeaways."
-              />
-            </div>
-          </div>
-
-          {/* Deep Dives */}
-          <div className="space-y-4 pt-4 border-t border-[var(--line)]">
-            <h3 className="text-base font-medium text-[var(--ink)]">Deeper Explanations (Optional)</h3>
-            {[0, 1, 2].map((idx) => (
-              <div key={idx} className="p-4 bg-[var(--soft)] rounded-xl border border-[var(--line)] space-y-2">
-                <input
-                  type="text"
-                  placeholder={`Heading ${idx + 1} (e.g. Factual Background or Court's Reasoning)`}
-                  value={deepDives[idx]?.[0] || ''}
-                  onChange={(e) => handleDeepDiveChange(idx, 0, e.target.value)}
-                  className="w-full bg-white border border-[var(--line)] rounded-lg px-3 py-1.5 text-sm focus:outline-none font-medium"
-                />
-                <textarea
-                  rows={2}
-                  placeholder={`Detailed text for Heading ${idx + 1}`}
-                  value={deepDives[idx]?.[1] || ''}
-                  onChange={(e) => handleDeepDiveChange(idx, 1, e.target.value)}
-                  className="w-full bg-white border border-[var(--line)] rounded-lg px-3 py-1.5 text-sm focus:outline-none"
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* Chronological Timeline / What Changed Since */}
-          <div className="space-y-4 pt-4 border-t border-[var(--line)]">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-medium text-[var(--ink)]">Chronological Evolution (What Changed Since)</h3>
-                <p className="text-xs text-[var(--mute)]">Key legal milestones and doctrinal developments following this judgment.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTimeline((prev) => [...prev, { year: formData.y || new Date().getFullYear(), event: '' }])}
-                className="text-xs px-3 py-1.5 bg-amber-50 text-amber-900 border border-amber-300 rounded-lg hover:bg-amber-100 font-medium"
-              >
-                + Add Milestone
-              </button>
-            </div>
-            {timeline.length === 0 ? (
-              <p className="text-xs text-[var(--mute)] italic">No milestones added yet. Click &ldquo;+ Add Milestone&rdquo; to add timeline events.</p>
-            ) : (
-              <div className="space-y-2">
-                {timeline.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      value={item.year}
-                      onChange={(e) => {
-                        const updated = [...timeline];
-                        updated[idx].year = Number(e.target.value);
-                        setTimeline(updated);
-                      }}
-                      placeholder="Year"
-                      className="w-24 bg-white border border-[var(--line)] rounded-lg px-3 py-1.5 text-sm font-mono"
-                    />
-                    <input
-                      type="text"
-                      value={item.event}
-                      onChange={(e) => {
-                        const updated = [...timeline];
-                        updated[idx].event = e.target.value;
-                        setTimeline(updated);
-                      }}
-                      placeholder="e.g. Judgment delivered by the Constitution Bench"
-                      className="flex-1 bg-white border border-[var(--line)] rounded-lg px-3 py-1.5 text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setTimeline((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-xs text-red-500 hover:text-red-700 px-2 py-1"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Case Imagery & Visuals (Images Upload Option) */}
-          <div className="space-y-4 pt-4 border-t border-[var(--line)]">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-medium text-[var(--ink)]">Case Artwork &amp; Imagery</h3>
-                <p className="text-xs text-[var(--mute)]">
-                  Upload photos or posters to display in the case header and on catalog cards.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Primary Cover Image */}
-              <div className="p-4 bg-[var(--soft)] rounded-2xl border border-[var(--line)] space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--mute)]">
-                    Primary Cover Photo (Header &amp; Card Thumbnail)
-                  </label>
-                  {formData.img && (
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, img: '' }))}
-                      className="text-[11px] text-red-400 hover:underline"
-                    >
-                      Remove Photo
-                    </button>
-                  )}
-                </div>
-
-                {formData.img ? (
-                  <div className="relative aspect-video rounded-xl overflow-hidden border border-[var(--line)] bg-black/40">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={formData.img} alt="Cover preview" className="w-full h-full object-cover" />
-                  </div>
-                ) : (
-                  <div className="aspect-video rounded-xl border-2 border-dashed border-[var(--line)] flex flex-col items-center justify-center p-4 text-center bg-black/20">
-                    <span className="text-2xl mb-1">🖼️</span>
-                    <span className="text-xs text-[var(--mute)]">No custom photo uploaded</span>
-                    <span className="text-[11px] text-[var(--acc)] mt-1 font-mono">Will display architectural vector art</span>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block w-full cursor-pointer">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={isUploadingImg}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleImageUpload(f, 'img');
-                      }}
-                      className="hidden"
-                    />
-                    <div className="w-full py-2 px-3 bg-white/10 hover:bg-white/15 border border-white/20 rounded-xl text-xs font-mono text-center text-white cursor-pointer transition-colors">
-                      {isUploadingImg ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
-                    </div>
-                  </label>
-                </div>
-
-                <input
-                  type="text"
-                  value={formData.img || ''}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, img: e.target.value }))}
-                  placeholder="Or paste image URL (https://...)"
-                  className="w-full bg-white/5 border border-[var(--line)] rounded-xl px-3 py-1.5 text-xs font-mono"
-                />
-              </div>
-
-              {/* Secondary Exhibit Image */}
-              <div className="p-4 bg-[var(--soft)] rounded-2xl border border-[var(--line)] space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--mute)]">
-                    Secondary Photo / Exhibit (Optional)
-                  </label>
-                  {formData.img2 && (
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, img2: '' }))}
-                      className="text-[11px] text-red-400 hover:underline"
-                    >
-                      Remove Photo
-                    </button>
-                  )}
-                </div>
-
-                {formData.img2 ? (
-                  <div className="relative aspect-video rounded-xl overflow-hidden border border-[var(--line)] bg-black/40">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={formData.img2} alt="Exhibit preview" className="w-full h-full object-cover" />
-                  </div>
-                ) : (
-                  <div className="aspect-video rounded-xl border-2 border-dashed border-[var(--line)] flex flex-col items-center justify-center p-4 text-center bg-black/20">
-                    <span className="text-2xl mb-1">📷</span>
-                    <span className="text-xs text-[var(--mute)]">No secondary photo uploaded</span>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block w-full cursor-pointer">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={isUploadingImg2}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleImageUpload(f, 'img2');
-                      }}
-                      className="hidden"
-                    />
-                    <div className="w-full py-2 px-3 bg-white/10 hover:bg-white/15 border border-white/20 rounded-xl text-xs font-mono text-center text-white cursor-pointer transition-colors">
-                      {isUploadingImg2 ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
-                    </div>
-                  </label>
-                </div>
-
-                <input
-                  type="text"
-                  value={formData.cap || ''}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, cap: e.target.value }))}
-                  placeholder="Caption for secondary exhibit (e.g. Chief Justice reading verdict)"
-                  className="w-full bg-white/5 border border-[var(--line)] rounded-xl px-3 py-1.5 text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Verification & Review Advocate */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[var(--line)]">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                Reviewing Advocate
-              </label>
-              <input
-                type="text"
-                value={formData.reviewing_advocate || ''}
-                onChange={(e) => setFormData({ ...formData, reviewing_advocate: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none"
-                placeholder="e.g. Adv. Girish Kr. Srivastava"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--mute)] mb-1">
-                Bar Enrolment Number
-              </label>
-              <input
-                type="text"
-                value={formData.bar_enrolment_number || ''}
-                onChange={(e) => setFormData({ ...formData, bar_enrolment_number: e.target.value })}
-                className="w-full bg-[var(--soft)] border border-[var(--line)] rounded-xl px-4 py-2.5 text-sm focus:outline-none font-mono"
-                placeholder="e.g. D/842/1991"
+                placeholder="Precedential value under Article 141, societal effect, and direct takeaways for citizens."
+                style={{ lineHeight: 1.6 }}
               />
             </div>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-3 pt-6 border-t border-[var(--line)]">
+        <hr className="adm-divider" />
+
+        {/* Section D: Chronological Evolution Timeline */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifySelf: 'stretch', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0' }}>
+                Chronological Evolution (What Changed Since)
+              </h3>
+              <p className="adm-help" style={{ margin: 0 }}>
+                Milestones and doctrinal developments following this landmark ruling.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTimeline((prev) => [...prev, { year: formData.y || new Date().getFullYear(), event: '' }])}
+              className="adm-btn-secondary"
+              style={{ fontSize: '11px', padding: '6px 14px' }}
+            >
+              + Add Milestone
+            </button>
+          </div>
+
+          {timeline.length === 0 ? (
+            <p style={{ fontSize: '13px', color: '#a9a49a', fontStyle: 'italic', margin: 0 }}>
+              No milestones added yet. Click &quot;+ Add Milestone&quot; to build a chronological timeline.
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {timeline.map((item, idx) => (
+                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'rgba(255,255,255,0.02)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  <input
+                    type="number"
+                    value={item.year}
+                    onChange={(e) => {
+                      const updated = [...timeline];
+                      updated[idx].year = Number(e.target.value);
+                      setTimeline(updated);
+                    }}
+                    placeholder="Year"
+                    style={{ width: '100px', flexShrink: 0, fontFamily: 'ui-monospace, monospace' }}
+                  />
+                  <input
+                    type="text"
+                    value={item.event}
+                    onChange={(e) => {
+                      const updated = [...timeline];
+                      updated[idx].event = e.target.value;
+                      setTimeline(updated);
+                    }}
+                    placeholder="Milestone description (e.g. Judgment delivered by the Constitution Bench)"
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setTimeline((prev) => prev.filter((_, i) => i !== idx))}
+                    style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '16px', cursor: 'pointer', padding: '4px 8px' }}
+                    title="Remove milestone"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section E: Case Artwork & Photography */}
+        <div>
+          <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0' }}>
+              Case Artwork &amp; Photography
+            </h3>
+            <p className="adm-help" style={{ margin: 0 }}>
+              Upload photos or cover artwork to display in the case header and on catalog story cards.
+            </p>
+          </div>
+
+          <div className="adm-grid-2">
+            {/* Primary Cover Image */}
+            <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span className="adm-label" style={{ margin: 0 }}>Cover Photo (Header &amp; Thumbnail)</span>
+                {formData.img && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, img: '' }))}
+                    style={{ background: 'none', border: 'none', color: '#f87171', fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+
+              {formData.img ? (
+                <div style={{ width: '100%', height: '180px', borderRadius: '6px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', backgroundColor: '#000' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={formData.img} alt="Cover preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
+              ) : (
+                <div style={{ width: '100%', height: '140px', borderRadius: '6px', border: '2px dashed rgba(255,255,255,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
+                  <span style={{ fontSize: '24px' }}>🖼️</span>
+                  <span style={{ fontSize: '12px', color: '#a9a49a' }}>No custom photo uploaded</span>
+                  <span style={{ fontSize: '11px', color: '#D4AF37', fontFamily: 'ui-monospace, monospace' }}>Will render architectural vector art</span>
+                </div>
+              )}
+
+              <label style={{ display: 'block', cursor: 'pointer' }}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isUploadingImg}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImageUpload(f, 'img');
+                  }}
+                  style={{ display: 'none' }}
+                />
+                <div className="adm-btn-secondary" style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', display: 'block' }}>
+                  {isUploadingImg ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
+                </div>
+              </label>
+
+              <input
+                type="text"
+                value={formData.img || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, img: e.target.value }))}
+                placeholder="Or paste image URL (https://...)"
+                style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace' }}
+              />
+            </div>
+
+            {/* Secondary Exhibit */}
+            <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span className="adm-label" style={{ margin: 0 }}>Secondary Exhibit Photo (Optional)</span>
+                {formData.img2 && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, img2: '' }))}
+                    style={{ background: 'none', border: 'none', color: '#f87171', fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+
+              {formData.img2 ? (
+                <div style={{ width: '100%', height: '180px', borderRadius: '6px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', backgroundColor: '#000' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={formData.img2} alt="Exhibit preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
+              ) : (
+                <div style={{ width: '100%', height: '140px', borderRadius: '6px', border: '2px dashed rgba(255,255,255,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
+                  <span style={{ fontSize: '24px' }}>📷</span>
+                  <span style={{ fontSize: '12px', color: '#a9a49a' }}>No secondary exhibit uploaded</span>
+                </div>
+              )}
+
+              <label style={{ display: 'block', cursor: 'pointer' }}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isUploadingImg2}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImageUpload(f, 'img2');
+                  }}
+                  style={{ display: 'none' }}
+                />
+                <div className="adm-btn-secondary" style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', display: 'block' }}>
+                  {isUploadingImg2 ? 'Uploading Photo...' : '📁 Choose Photo from Device'}
+                </div>
+              </label>
+
+              <input
+                type="text"
+                value={formData.cap || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, cap: e.target.value }))}
+                placeholder="Caption for secondary exhibit"
+                style={{ fontSize: '12px' }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section F: Advocate Verification */}
+        <div>
+          <div className="adm-grid-2">
+            <div className="adm-form-group">
+              <label className="adm-label">Reviewing Advocate Name</label>
+              <input
+                type="text"
+                value={formData.reviewing_advocate || ''}
+                onChange={(e) => setFormData({ ...formData, reviewing_advocate: e.target.value })}
+                placeholder="e.g. Adv. Girish Kr. Srivastava"
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">Bar Enrolment Number</label>
+              <input
+                type="text"
+                value={formData.bar_enrolment_number || ''}
+                onChange={(e) => setFormData({ ...formData, bar_enrolment_number: e.target.value })}
+                placeholder="e.g. D/842/1991"
+                style={{ fontFamily: 'ui-monospace, monospace' }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons Footer */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '24px' }}>
           <button
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="btn"
+            className="adm-btn-primary"
           >
             {isSaving ? 'Saving…' : selectedSlug ? 'Save Changes' : 'Save Draft'}
           </button>
@@ -830,7 +839,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
             type="button"
             onClick={handlePublish}
             disabled={isPublishing}
-            className="btn ghost !bg-emerald-600 !text-white hover:!bg-emerald-700"
+            className="adm-btn-publish"
           >
             {isPublishing ? 'Publishing…' : 'Publish to Live Catalog'}
           </button>
@@ -839,79 +848,138 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
             <button
               type="button"
               onClick={() => handleDelete(selectedSlug)}
-              className="text-xs text-red-600 hover:underline px-3 py-2 ml-auto"
+              style={{ background: 'none', border: 'none', color: '#f87171', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline', marginLeft: 'auto' }}
             >
-              Delete case
+              Delete Case
             </button>
           )}
 
           <button
             type="button"
             onClick={handleReset}
-            className="text-xs text-[var(--mute)] hover:text-[var(--ink)] px-3 py-2"
+            className="adm-btn-secondary"
+            style={{ marginLeft: selectedSlug ? 0 : 'auto' }}
           >
-            Cancel / New Case
+            Cancel / Clear Form
           </button>
         </div>
       </div>
 
-      {/* 3. Existing Cases Catalog Manager */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-medium text-[var(--ink)]">
-            Existing Ingested Cases ({cases.length})
-          </h2>
+      {/* 4. Existing Cases Catalog Manager */}
+      <div className="adm-panel">
+        <div className="adm-panel-header">
+          <div>
+            <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+              Case Catalog &amp; Audit ({cases.length})
+            </h2>
+            <p className="adm-help" style={{ margin: '4px 0 0 0' }}>
+              Search, filter by publishing status, and manage judicial records.
+            </p>
+          </div>
+
           <button
             type="button"
             onClick={handleCopyJson}
-            className="text-xs text-[var(--acc)] font-medium hover:underline flex items-center gap-1"
+            className="adm-btn-secondary"
+            style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
-            Export All Cases JSON
+            <span>📋</span>
+            <span>Export JSON</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {cases.map((c) => (
-            <div
-              key={c.s}
-              className={`p-4 rounded-xl border transition-all flex items-start justify-between gap-3 ${
-                selectedSlug === c.s
-                  ? 'border-[var(--acc)] bg-red-50/20'
-                  : 'border-[var(--line)] bg-white hover:border-[var(--ink)]'
-              }`}
+        {/* Filter Tabs & Search Bar */}
+        <div className="adm-filter-bar">
+          <div className="adm-filter-tabs">
+            <button
+              type="button"
+              onClick={() => setFilterStatus('ALL')}
+              className={`adm-filter-tab ${filterStatus === 'ALL' ? 'active' : ''}`}
             >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[11px] font-semibold text-[var(--acc)]">{c.c}</span>
-                  <span className="text-[11px] text-[var(--mute)]">· {c.y}</span>
-                  <span
-                    className={`text-[10px] px-2 py-0.2 rounded-full font-bold uppercase ${
-                      c.status === 'published'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {c.status || 'published'}
-                  </span>
-                </div>
-                <h4 className="text-sm font-medium text-[var(--ink)] truncate">{c.t}</h4>
-                <p className="text-xs text-[var(--mute)] line-clamp-1 mt-0.5">{c.sum}</p>
-              </div>
+              All ({cases.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterStatus('PUBLISHED')}
+              className={`adm-filter-tab ${filterStatus === 'PUBLISHED' ? 'active' : ''}`}
+            >
+              Published ({publishedCases})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterStatus('DRAFT')}
+              className={`adm-filter-tab ${filterStatus === 'DRAFT' ? 'active' : ''}`}
+            >
+              Drafts ({draftCases})
+            </button>
+          </div>
 
-              <button
-                type="button"
-                onClick={() => handleSelectCase(c)}
-                className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--soft)] shrink-0"
-              >
-                Edit
-              </button>
-            </div>
-          ))}
+          <div className="adm-search-input">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, citation, year..."
+              style={{ fontSize: '12px' }}
+            />
+          </div>
         </div>
+
+        {/* Case Cards Grid */}
+        {filteredCases.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '48px 20px', color: '#a9a49a' }}>
+            <p style={{ margin: 0, fontSize: '14px' }}>No cases match the selected filter criteria.</p>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
+            {filteredCases.map((c) => (
+              <div
+                key={c.s}
+                className={`adm-case-card ${selectedSlug === c.s ? 'selected' : ''}`}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, color: '#D4AF37' }}>
+                      {c.c}
+                    </span>
+                    <span style={{ fontSize: '11px', color: '#a9a49a' }}>· {c.y}</span>
+                    <span className={`adm-pill ${c.status === 'published' ? 'adm-pill-pub' : 'adm-pill-draft'}`}>
+                      {c.status || 'published'}
+                    </span>
+                  </div>
+
+                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {c.t}
+                  </h4>
+                  <p style={{ fontSize: '12px', color: '#a9a49a', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {c.n || c.sum || 'Citation pending'}
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCase(c)}
+                    className="adm-btn-secondary"
+                    style={{ padding: '6px 12px', fontSize: '11px' }}
+                  >
+                    Edit
+                  </button>
+
+                  <Link
+                    href={`/case/${c.s}`}
+                    target="_blank"
+                    className="adm-btn-secondary"
+                    style={{ padding: '6px 10px', fontSize: '11px', textDecoration: 'none' }}
+                    title="View on live website"
+                  >
+                    ↗
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ export default function Footer() {
         <img src="/logo.png" alt="Pleadings" style={{ height: '22px', width: 'auto', display: 'block' }} />
         <div className="fl">
           <Link href="/explore">Explore cases</Link>
+          <Link href="/contribute">Contribute a case</Link>
           <Link href="/about">About Pleadings</Link>
           <Link href="/saved">Saved cases</Link>
         </div>
