@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { caseStore } from '@/lib/caseStore';
+import { caseStore } from '../../lib/caseStore';
 import ExploreClient from './ExploreClient';
 
 export const revalidate = 60;

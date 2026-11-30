@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import type { CaseRecord } from '@/lib/types';
+import type { CaseRecord } from '../lib/types';
 import CategoryArt from './CategoryArt';
 
 interface CaseCardProps {

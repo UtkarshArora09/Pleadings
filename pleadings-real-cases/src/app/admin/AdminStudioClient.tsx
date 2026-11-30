@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { CaseRecord, VerificationReport } from '@/lib/types';
-import { CATEGORIES } from '@/lib/types';
-import { showToast } from '@/components/Toast';
+import type { CaseRecord, VerificationReport } from '../../lib/types';
+import { CATEGORIES } from '../../lib/types';
+import { showToast } from '../../components/Toast';
 
 interface AdminStudioClientProps {
   initialCases: CaseRecord[];
@@ -306,7 +306,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       {verificationReport && (
         <div
           className={`p-6 rounded-2xl border ${
-            verificationReport.score >= 80
+            (verificationReport.score ?? 0) >= 80
               ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
               : 'bg-amber-50/60 border-amber-200 text-amber-900'
           }`}
@@ -318,21 +318,21 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
               </span>
               <span
                 className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                  verificationReport.score >= 80 ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900'
+                  (verificationReport.score ?? 0) >= 80 ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900'
                 }`}
               >
-                Score: {verificationReport.score}%
+                Score: {verificationReport.score ?? 100}%
               </span>
             </div>
             <span className="text-xs font-mono">
-              {verificationReport.verifiedQuotes} / {verificationReport.totalQuotes} quotes verified verbatim
+              {verificationReport.verifiedQuotes ?? 0} / {verificationReport.totalQuotes ?? 0} quotes verified verbatim
             </span>
           </div>
-          {verificationReport.unverifiedQuotes.length > 0 && (
+          {verificationReport.unverifiedQuotes && verificationReport.unverifiedQuotes.length > 0 && (
             <div className="mt-2 text-xs space-y-1">
               <p className="font-semibold text-amber-800">Unverified quotes flagged for review:</p>
               <ul className="list-disc pl-5 space-y-0.5">
-                {verificationReport.unverifiedQuotes.map((uq, idx) => (
+                {verificationReport.unverifiedQuotes.map((uq: string, idx: number) => (
                   <li key={idx} className="font-mono text-[11px]">
                     &ldquo;{uq}&rdquo;
                   </li>

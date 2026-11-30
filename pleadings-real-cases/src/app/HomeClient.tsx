@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import type { CaseRecord } from '@/lib/types';
-import SearchModal from '@/components/SearchModal';
+import type { CaseRecord } from '../lib/types';
+import SearchModal from '../components/SearchModal';
 
 interface HomeClientProps {
   cases: CaseRecord[];

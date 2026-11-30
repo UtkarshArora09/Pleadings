@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import type { CaseRecord } from '@/lib/types';
-import CaseCard from '@/components/CaseCard';
+import type { CaseRecord } from '../../lib/types';
+import CaseCard from '../../components/CaseCard';
 
 export default function SavedPage() {
   const [savedCases, setSavedCases] = useState<CaseRecord[]>([]);

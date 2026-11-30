@@ -1,8 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
-import { caseStore } from '@/lib/caseStore';
-import CaseCard, { estimateReadTime } from '@/components/CaseCard';
-import { CATEGORIES } from '@/lib/types';
+import { caseStore } from '../lib/caseStore';
+import CaseCard, { estimateReadTime } from '../components/CaseCard';
+import { CATEGORIES } from '../lib/types';
 import HomeClient from './HomeClient';
 
 export const revalidate = 60;
@@ -60,7 +60,7 @@ export default async function HomePage() {
           <h2>Explore by Category</h2>
         </div>
         <div className="chips" role="group" aria-label="Categories">
-          {CATEGORIES.map((cat) => (
+          {CATEGORIES.map((cat: string) => (
             <Link key={cat} href={`/explore?category=${encodeURIComponent(cat)}`} className="chip">
               {cat}
             </Link>

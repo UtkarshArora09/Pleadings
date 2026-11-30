@@ -2,9 +2,9 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { caseStore } from '@/lib/caseStore';
-import CategoryArt from '@/components/CategoryArt';
-import CaseCard, { estimateReadTime } from '@/components/CaseCard';
+import { caseStore } from '../../../lib/caseStore';
+import CategoryArt from '../../../components/CategoryArt';
+import CaseCard, { estimateReadTime } from '../../../components/CaseCard';
 import CaseReaderClient from './CaseReaderClient';
 
 interface CasePageProps {

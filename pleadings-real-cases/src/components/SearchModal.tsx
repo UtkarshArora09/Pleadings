@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import type { CaseRecord } from '@/lib/types';
-import { CATEGORIES } from '@/lib/types';
+import type { CaseRecord } from '../lib/types';
+import { CATEGORIES } from '../lib/types';
 import CategoryArt from './CategoryArt';
 
 interface SearchModalProps {

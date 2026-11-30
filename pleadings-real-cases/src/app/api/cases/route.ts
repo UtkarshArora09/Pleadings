@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { caseStore } from '@/lib/caseStore';
+import { caseStore } from '../../../lib/caseStore';
 
 export async function GET() {
   try {

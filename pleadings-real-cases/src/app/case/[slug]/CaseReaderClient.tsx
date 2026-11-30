@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import type { CaseRecord } from '@/lib/types';
-import { showToast } from '@/components/Toast';
+import type { CaseRecord } from '../../../lib/types';
+import { showToast } from '../../../components/Toast';
 
 interface CaseReaderClientProps {
   caseRecord: CaseRecord;

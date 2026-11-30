@@ -2,9 +2,9 @@
 
 import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { CaseRecord } from '@/lib/types';
-import { CATEGORIES } from '@/lib/types';
-import CaseCard from '@/components/CaseCard';
+import type { CaseRecord } from '../../lib/types';
+import { CATEGORIES } from '../../lib/types';
+import CaseCard from '../../components/CaseCard';
 
 interface ExploreClientProps {
   cases: CaseRecord[];

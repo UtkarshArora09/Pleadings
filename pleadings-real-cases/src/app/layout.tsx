@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import Header from '@/components/Header';
-import BottomNav from '@/components/BottomNav';
-import Footer from '@/components/Footer';
-import ProgressBar from '@/components/ProgressBar';
-import Toast from '@/components/Toast';
+import Header from '../components/Header';
+import BottomNav from '../components/BottomNav';
+import Footer from '../components/Footer';
+import ProgressBar from '../components/ProgressBar';
+import Toast from '../components/Toast';
 
 export const metadata: Metadata = {
   title: 'Pleadings — Real cases. Told like stories.',

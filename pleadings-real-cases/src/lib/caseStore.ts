@@ -163,7 +163,15 @@ export const caseStore = {
   getAllCases: () => CaseStore.getAll(false),
   getPublishedCases: () => CaseStore.getAll(true),
   getCaseBySlug: (slug: string) => CaseStore.getBySlug(slug, false),
-  saveCase: (c: CaseRecord) => CaseStore.save(c),
+  saveCase: async (c: Partial<CaseRecord>) => {
+    if (c.s) {
+      const existing = await CaseStore.getBySlug(c.s);
+      if (existing) {
+        return CaseStore.update(c.s, c);
+      }
+    }
+    return CaseStore.create(c);
+  },
   deleteCase: (slug: string) => CaseStore.delete(slug),
   publishCase: (slug: string, reviewedBy: string) => CaseStore.publish(slug, reviewedBy),
   unpublishCase: (slug: string) => CaseStore.unpublish(slug),

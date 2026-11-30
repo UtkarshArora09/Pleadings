@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { caseStore } from '@/lib/caseStore';
-import type { CaseRecord } from '@/lib/types';
+import { caseStore } from '../../../../../lib/caseStore';
+import type { CaseRecord } from '../../../../../lib/types';
 
 export async function GET(
   request: NextRequest,
