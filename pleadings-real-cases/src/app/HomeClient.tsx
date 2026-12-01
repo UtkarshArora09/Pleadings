@@ -25,10 +25,10 @@ export default function HomeClient({ cases }: HomeClientProps) {
       <div className="hero">
         <div>
           <div className="kick">The Indian legal case library</div>
-          <h1>The case. Clearly told.</h1>
+          <h1>Indian law, made clear.</h1>
         </div>
         <div>
-          <p>Real court cases. Simple explanations. A better understanding of Indian law.</p>
+          <p>We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.</p>
           <button
             type="button"
             className="sbox"
@@ -43,10 +43,10 @@ export default function HomeClient({ cases }: HomeClientProps) {
           </button>
           <div style={{ marginTop: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <Link className="btn" href="/explore">
-              Browse Landmark Cases →
+              Explore cases
             </Link>
-            <Link className="btn ghost" href="/contribute">
-              Contribute a Case
+            <Link className="btn ghost" href="/about">
+              How we work
             </Link>
           </div>
         </div>

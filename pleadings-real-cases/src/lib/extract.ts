@@ -255,53 +255,111 @@ async function callAI(text: string): Promise<any> {
 }
 
 function fallbackHeuristicExtract(text: string): any {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  const titleMatch = text.match(/([A-Z][A-Za-z\s.,]+(?:v\.|vs\.|versus)[A-Z\s.,a-z]+(?:India|State|Union|Ltd|Limited|others)?)/i);
-  const citationMatch = text.match(/\b((?:19|20)\d{2}\s+(?:SCC|SCR|AIR|SCALE|Cri LJ)[\s\d.,;()]+|(?:Civil|Criminal)\s+Appeal\s+No[s]?\.\s*[\d/-]+\s+of\s+\d{4})/i);
-  const dateMatch = text.match(/\b(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+(?:19|20)\d{2})\b/i);
-  const yearMatch = dateMatch ? dateMatch[1].match(/\d{4}/) : text.match(/\b(19\d{2}|20\d{2})\b/);
-  const benchMatch = text.match(/(?:CORAM|BENCH|BEFORE)[:\s]+([^\n]+)/i);
+  const cleanedText = text.replace(/---\s*PAGE BREAK\s*---/gi, '\n').replace(/\r/g, '');
+  const lines = cleanedText.split('\n').map((l) => l.trim()).filter(Boolean);
 
-  const title = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').slice(0, 200).trim() : (lines[0] || 'Landmark Case');
-  const citation = citationMatch ? citationMatch[0].trim() : 'AIR 2020 SC 1';
-  const judgmentDate = dateMatch ? dateMatch[1] : `${yearMatch ? yearMatch[0] : '2020'}`;
+  const titleLine = lines.find((l) => /\b(?:v\.?|vs\.?|versus)\b/i.test(l) && l.length < 180);
+  const titleMatch = titleLine
+    ? titleLine.match(/^(.+?\b(?:v\.?|vs\.?|versus)\b.+?)(?:\s+on\s+\d{1,2}\s+[A-Za-z]+,?\s+\d{4})?$/i)
+    : null;
+  const eqCitMatch = cleanedText.match(/Equivalent\s+citations?:\s*([^\n]+(?:\n(?!Bench:|CORAM:|JUDGMENT)[^\n]+)?)/i);
+  const citationMatch = eqCitMatch
+    ? eqCitMatch[1].replace(/\n/g, ' ')
+    : (cleanedText.match(/\b((?:19|20)\d{2}\s+(?:SCC|SCR|AIR|SCALE|Cri\s*LJ)[\s\d.,;()]+|AIR\s*(?:19|20)\d{2}\s*[A-Z]{2,}\s*\d+|(?:Civil|Criminal)\s+Appeal\s+No[s]?\.\s*[\d/-]+\s+of\s+\d{4})/i)?.[0]);
+  const dateMatch = cleanedText.match(/\b(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December),?\s+(?:19|20)\d{2})\b/i);
+  const yearMatch = dateMatch ? dateMatch[1].match(/\d{4}/) : cleanedText.match(/\b(19\d{2}|20\d{2})\b/);
+  const benchMatch = cleanedText.match(/(?:CORAM|BENCH|BEFORE)[:\s]+([^\n]+)/i);
+
+  const rawTitle = titleMatch
+    ? titleMatch[1].replace(/\s+on\s+\d{1,2}\s+[A-Za-z]+,?\s+\d{4}.*$/i, '').replace(/\s+/g, ' ').slice(0, 200).trim()
+    : (lines[0] || 'Landmark Case');
+  const title = rawTitle.replace(/[.,;:\s]+$/, '');
+  const citation = citationMatch ? citationMatch.replace(/,\s*/g, '; ').replace(/\s+/g, ' ').trim() : 'Citation Pending';
+  const judgmentDate = dateMatch ? dateMatch[1].replace(/,/g, '').replace(/\s+/g, ' ').trim() : `${yearMatch ? yearMatch[0] : '2020'}`;
   const year = yearMatch ? parseInt(yearMatch[0], 10) : 2020;
-  const bench = benchMatch ? benchMatch[1].trim() : 'Supreme Court of India Bench';
+  const bench = benchMatch
+    ? benchMatch[1].trim().replace(/(C\.?J\.?|J\.?),\s+(?=[A-Z])/g, '$1; ')
+    : 'High Court / Supreme Court';
 
-  // Extract a natural quote from the text
-  const cleanSnippet = text.slice(0, 1500).replace(/\s+/g, ' ').trim();
-  const quoteSnippet = cleanSnippet.slice(0, 80);
+  const lower = cleanedText.toLowerCase();
+  let category: string = 'Constitutional Law';
+  if (/\b(?:ipc|i\.p\.c|cr\.?\s*p\.?\s*c|bns|bnss|acquittal|murder|sections?\s*302|sections?\s*79|penal\s+code|criminal)\b/i.test(lower)) {
+    category = 'Criminal Law';
+  } else if (/\b(?:consumer\s+protection|medical\s+negligence|deficiency\s+in\s+service)\b/i.test(lower)) {
+    category = 'Consumer Law';
+  } else if (/\b(?:maintenance|divorce|hindu\s+marriage|muslim\s+women|custody|family)\b/i.test(lower)) {
+    category = 'Family Law';
+  } else if (/\b(?:succession|coparcenary|ancestral\s+property|partition|immovable\s+property)\b/i.test(lower)) {
+    category = 'Property';
+  } else if (/\b(?:service\s+law|workplace|disciplinary|dismissal\s+from\s+service)\b/i.test(lower)) {
+    category = 'Service Law';
+  } else if (/\b(?:arbitration|contract|insolvency|company\s+act|commercial)\b/i.test(lower)) {
+    category = 'Commercial Law';
+  }
+
+  // Extract cited sections / articles cleanly (compact phrases without crossing sentences)
+  const provMatches = cleanedText.match(/(?:Sections?|S\.|Articles?|Art\.)\s+\d+[A-Za-z0-9()\s,and-]{0,38}(?:I\.?P\.?C\.?|Cr\.?\s*P\.?\s*Code|CrPC|BNS|BNSS|Indian\s+Penal\s+Code|Constitution)/gi) || [];
+  const provisions = Array.from(new Set(provMatches.map((p) => p.replace(/\s+/g, ' ').replace(/[.,;:\s]+$/, '').trim()))).slice(0, 8).join('; ') || 'Statutory provisions';
+
+  // Extract numbered judgment paragraphs cleanly
+  const paras = cleanedText
+    .split(/\n(?=\d{1,2}\.\s+[A-Z])/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter((p) => /^\d{1,2}\.\s+/.test(p) && p.length > 30);
+
+  const trimWords = (str: string, maxWords: number) => {
+    const words = str.trim().split(/\s+/).filter(Boolean);
+    return words.length <= maxWords ? words.join(' ') : words.slice(0, maxWords).join(' ').replace(/[,;:\s]+$/, '') + '.';
+  };
+
+  const outcomeSentence =
+    cleanedText.match(/[^.\n]*\b(?:order of acquittal is confirmed|appeal is dismissed|appeal dismissed|petition allowed|appeal allowed|conviction upheld)[^.\n]*\./i)?.[0]?.replace(/\s+/g, ' ').trim() ||
+    'Judgment delivered by the Court';
+
+  const bodyFallback = lines.slice(Math.min(4, lines.length)).join(' ').replace(/\s+/g, ' ').trim();
+  const whatHappenedText = trimWords(paras.slice(0, 2).join(' ') || bodyFallback, 105);
+  const reasoningPara = paras.find((p) => /\bgood faith|principle|standard of care|constitution|held that\b/i.test(p)) || paras[Math.floor(paras.length / 2)] || bodyFallback;
+  const decisionText = trimWords(
+    paras.length >= 2
+      ? `${paras[paras.length - 2]} ${paras[paras.length - 1]}`
+      : `${outcomeSentence} ${bodyFallback}`,
+    105
+  );
+
+  const quotePick = (str: string) => str.slice(0, 140).trim();
+  const q1 = quotePick(paras[0] || bodyFallback);
+  const qOut = quotePick(outcomeSentence);
 
   return {
     fields: {
       title,
-      category: 'Constitutional Law',
+      category,
       year,
       judgment_date: judgmentDate,
       citation,
       bench,
-      outcome: 'Judgment delivered by the Court',
-      provisions: 'Constitution of India',
-      keywords: ['supreme court', 'judgment', 'appeal'],
-      summary: `The dispute in ${title} arose before the Court, which decided the matter on constitutional principles.`,
-      what_happened: `The litigation commenced following conflicting proceedings and was carried in appeal to the Supreme Court.`,
-      decision: `The Court carefully examined the record, delivered its final verdict, and pronounced binding directions.`,
-      why_it_matters: `The judgment settles the statutory interpretation and governs future proceedings on this question.`,
+      outcome: outcomeSentence.slice(0, 90).replace(/\.$/, ''),
+      provisions,
+      keywords: [category.toLowerCase(), 'judgment', 'appeal', year.toString()],
+      summary: trimWords(`${title} (${year}): ${outcomeSentence}`, 40),
+      what_happened: whatHappenedText,
+      decision: decisionText,
+      why_it_matters: trimWords(reasoningPara, 80),
       deep: [],
     },
     evidence: {
-      title: [{ quote: quoteSnippet }],
-      citation: [{ quote: quoteSnippet }],
-      bench: [{ quote: quoteSnippet }],
-      judgment_date: [{ quote: quoteSnippet }],
-      outcome: [{ quote: quoteSnippet }],
-      summary: [{ quote: quoteSnippet }],
-      what_happened: [{ quote: quoteSnippet }],
-      decision: [{ quote: quoteSnippet }],
-      why_it_matters: [{ quote: quoteSnippet }],
+      title: [{ quote: quotePick(titleLine || title) }],
+      citation: [{ quote: quotePick(eqCitMatch ? eqCitMatch[0].replace(/\s+/g, ' ') : citation) }],
+      bench: [{ quote: quotePick(benchMatch ? benchMatch[0] : bench) }],
+      judgment_date: [{ quote: quotePick(dateMatch ? dateMatch[0] : judgmentDate) }],
+      outcome: [{ quote: qOut }],
+      summary: [{ quote: qOut }],
+      what_happened: [{ quote: q1 }],
+      decision: [{ quote: qOut }],
+      why_it_matters: [{ quote: quotePick(reasoningPara) }],
     },
     missing: [],
-    notes_for_editor: ['Generated via local OCR parser. Please verify quotes against official court docket before publishing.'],
+    notes_for_editor: ['Generated via local OCR text parser. Review extracted fields before publishing.'],
   };
 }
 

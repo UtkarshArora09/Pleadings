@@ -1,39 +1,38 @@
 import React from 'react';
 
 export const metadata = {
-  title: 'About Pleadings — The case. Clearly told.',
-  description: 'Indian court cases explained in plain, natural English.',
+  title: 'About Pleadings — Indian law, made clear.',
+  description: 'We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
 };
 
 export default function AboutPage() {
   return (
     <div className="wrap pg">
       <div className="kick">About Pleadings</div>
-      <h1>The case. Clearly told.</h1>
+      <h1>Indian law, made clear.</h1>
       <p className="lead">
-        Indian court judgments decide fundamental rights, corporate battles, family inheritances and criminal trials. But they are written in dense legal language, often running hundreds of pages.
+        The law shapes ordinary life. Yet most people never get to read it in words they can follow.
       </p>
 
       <div className="about">
         <p>
-          Pleadings was created to make landmark Indian court cases readable and accessible to anyone — law students, advocates, litigants, and curious citizens.
+          Judgments run to hundreds of pages. Headlines run to two lines. The truth sits somewhere between, and that is where we work.
         </p>
-
-        <h2>How we write each case</h2>
-        <p>Every case is broken into a predictable, easy-to-read structure:</p>
-        <p>• <strong>The case in 60 seconds:</strong> A quick summary of what the case was about and what the court decided.</p>
-        <p>• <strong>What happened:</strong> The human story and factual dispute that brought the parties to court.</p>
-        <p>• <strong>What did the court decide:</strong> The key legal ruling and reasons given by the judges.</p>
-        <p>• <strong>Why it matters:</strong> How the judgment changes Indian law or affects ordinary people.</p>
-        <p>• <strong>At a glance:</strong> The essential details — court, date, bench, citation and key laws.</p>
-
-        <h2>Editorial standards</h2>
         <p>
-          Cases are curated based on legal importance and real-world impact. While we simplify the language, we work to stay faithful to the judgment text and legal principles. Summaries are for educational purposes and do not constitute legal advice.
+          We read the judgment, keep to what the court actually said, and explain it simply. Every explanation links to the original, so you never have to take our word for it.
         </p>
+        <p>
+          Today, that means clear case explanations. Next, it means simple tools that help people understand and handle legal problems.
+        </p>
+
+        <h2>Our principles</h2>
+        <p>• <strong>Only what the judgment says.</strong> No guesses, no opinions added.</p>
+        <p>• <strong>Plain words, always.</strong> If a school student can&apos;t follow it, we rewrite it.</p>
+        <p>• <strong>The source, every time.</strong> Every case links to the original judgment.</p>
+        <p>• <strong>Explanation, not advice.</strong> We help you understand. For your own situation, speak to a lawyer.</p>
 
         <div className="note">
-          Have feedback on a case, or a landmark judgment you want covered? Contact our editorial team.
+          Have feedback on a case, or a landmark judgment you want covered? Contact the Pleadings Legal Team or contribute a case.
         </div>
       </div>
     </div>

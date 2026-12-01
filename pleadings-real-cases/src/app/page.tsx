@@ -73,16 +73,16 @@ export default async function HomePage() {
 
       {/* Call to Action & About Section */}
       <div className="about-s">
-        <h2>Understand your rights through real cases.</h2>
+        <h2>About Pleadings</h2>
         <p>
-          Pleadings turns complex court judgments into plain, natural English stories that any citizen can read and verify. Have a landmark judgment we should cover?
+          The law shapes ordinary life. Yet most people never get to read it in words they can follow. We read the judgment, keep to what the court actually said, and explain it simply.
         </p>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
           <Link className="btn" href="/contribute">
-            Contribute a Landmark Case →
+            Contribute a Case →
           </Link>
           <Link className="btn ghost" href="/about">
-            About Pleadings
+            Read more
           </Link>
         </div>
       </div>

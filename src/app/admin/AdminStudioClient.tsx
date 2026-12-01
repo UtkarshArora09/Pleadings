@@ -250,9 +250,16 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         throw new Error(json.error || 'Failed to extract judgment text');
       }
 
-      const rawRec = json.record || {};
+      const rawRec = json.record || json.data || {};
+      const titleSlug = rawRec.t
+        ? String(rawRec.t)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')
+            .slice(0, 60)
+        : '';
       const rec: CaseRecord = {
-        s: rawRec.s || `case-${Date.now()}`,
+        s: rawRec.s || titleSlug || `case-${Date.now()}`,
         t: rawRec.t || 'Extracted Case',
         c: rawRec.c || 'Constitutional Law',
         y: Number(rawRec.y) || new Date().getFullYear(),

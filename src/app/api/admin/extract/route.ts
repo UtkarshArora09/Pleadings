@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: extractionResult.data,
+      record: extractionResult.data,
       evidence: extractionResult.evidence,
       report: extractionResult.report,
     });
