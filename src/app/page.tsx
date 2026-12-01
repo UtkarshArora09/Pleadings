@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { caseStore } from '../lib/caseStore.ts';
 import CaseCard from '../components/CaseCard.tsx';
-import { estimateReadTime } from '../lib/readTime.ts';
+import FeaturedCaseCarousel from '../components/FeaturedCaseCarousel.tsx';
 import { CATEGORIES } from '../lib/types.ts';
 import HomeClient from './HomeClient.tsx';
 
@@ -19,7 +19,6 @@ const SIT = [
 
 export default async function HomePage() {
   const cases = await caseStore.getPublishedCases();
-  const featured = cases[0] || null;
   const latest = [...cases].sort((a, b) => (b.y || 0) - (a.y || 0)).slice(0, 6);
 
   return (
@@ -27,39 +26,8 @@ export default async function HomePage() {
       {/* Hero with Search Button & Modal */}
       <HomeClient cases={cases} />
 
-      {/* Featured Case */}
-      {featured && (
-        <Link className="feat" href={`/case/${featured.s}`}>
-          {featured.img && (
-            <div
-              style={{
-                position: 'absolute',
-                right: 0,
-                top: 0,
-                bottom: 0,
-                width: '45%',
-                opacity: 0.22,
-                backgroundImage: `url(${featured.img})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                pointerEvents: 'none',
-                maskImage: 'linear-gradient(to right, transparent, black)',
-                WebkitMaskImage: 'linear-gradient(to right, transparent, black)',
-              }}
-            />
-          )}
-          <span className="yr" aria-hidden="true">
-            {featured.y}
-          </span>
-          <div className="kick">Featured case</div>
-          <h2>{featured.t}</h2>
-          <p>{featured.sum}</p>
-          <div className="meta">
-            Supreme Court of India · {featured.y} · {featured.c} · {estimateReadTime(featured)} min read
-          </div>
-          <span className="rd">Read the case</span>
-        </Link>
-      )}
+      {/* Auto-rotating Smooth Featured Case */}
+      <FeaturedCaseCarousel cases={cases} />
 
       {/* Latest Case Stories */}
       <section className="s">

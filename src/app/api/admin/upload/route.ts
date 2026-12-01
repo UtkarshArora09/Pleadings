@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(bytes);
 
     let ext = 'jpg';
-    let mimeType = file.type || 'image/jpeg';
+    const mimeType = file.type || 'image/jpeg';
     if (file.name) {
       const parts = file.name.split('.');
       if (parts.length > 1) {

@@ -1,10 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import Header from '../components/Header';
-import BottomNav from '../components/BottomNav';
-import Footer from '../components/Footer';
-import ProgressBar from '../components/ProgressBar';
-import Toast from '../components/Toast';
+import PublicShell from '../components/PublicShell';
 
 export const metadata: Metadata = {
   title: 'Pleadings — Real cases. Told like stories.',
@@ -30,12 +26,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen flex flex-col antialiased">
-        <ProgressBar />
-        <Header />
-        <main className="flex-1 pb-16 md:pb-0">{children}</main>
-        <Footer />
-        <BottomNav />
-        <Toast />
+        <PublicShell>{children}</PublicShell>
       </body>
     </html>
   );

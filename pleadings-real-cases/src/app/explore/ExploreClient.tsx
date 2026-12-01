@@ -32,7 +32,7 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let res = cases.filter((c) => {
+    const res = cases.filter((c) => {
       if (selectedCat && c.c !== selectedCat) return false;
       if (selectedYear && String(c.y) !== selectedYear) return false;
       if (!q) return true;
