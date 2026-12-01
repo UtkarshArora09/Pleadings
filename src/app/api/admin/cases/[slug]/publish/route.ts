@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { caseStore } from '../../../../../../lib/caseStore.ts';
 
 export async function POST(
@@ -12,13 +13,21 @@ export async function POST(
     }
     const body = await request.json().catch(() => ({}));
     const shouldPublish = typeof body.publish === 'boolean' ? body.publish : true;
-    const reviewedBy = body.reviewed_by || 'Admin Studio';
 
     const updated = shouldPublish
-      ? await caseStore.publishCase(slug, reviewedBy)
+      ? await caseStore.publishCase(slug, 'Pleadings Legal Team')
       : await caseStore.unpublishCase(slug);
 
-    return NextResponse.json({ success: true, case: updated });
+    if (!updated) {
+      return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
+    }
+
+    revalidatePath('/');
+    revalidatePath('/explore');
+    revalidatePath('/admin');
+    revalidatePath(`/case/${slug}`);
+
+    return NextResponse.json({ success: true, data: updated, case: updated });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

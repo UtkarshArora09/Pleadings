@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { caseStore } from '../../../../../lib/caseStore.ts';
 
 export async function GET(
@@ -14,7 +15,7 @@ export async function GET(
     if (!c) {
       return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
     }
-    return NextResponse.json({ success: true, case: c });
+    return NextResponse.json({ success: true, data: c, case: c });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
@@ -27,8 +28,18 @@ export async function PUT(
   try {
     const { slug } = await params;
     const updates = await request.json();
-    const updated = await caseStore.saveCase({ ...updates, s: slug });
-    return NextResponse.json({ success: true, case: updated });
+    const updated = await caseStore.saveCase({
+      ...updates,
+      s: slug,
+      reviewed_by: 'Pleadings Legal Team',
+    });
+
+    revalidatePath('/');
+    revalidatePath('/explore');
+    revalidatePath('/admin');
+    revalidatePath(`/case/${slug}`);
+
+    return NextResponse.json({ success: true, data: updated, case: updated });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
@@ -44,6 +55,10 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
     }
     const success = await caseStore.deleteCase(slug);
+    revalidatePath('/');
+    revalidatePath('/explore');
+    revalidatePath('/admin');
+    revalidatePath(`/case/${slug}`);
     return NextResponse.json({ success });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

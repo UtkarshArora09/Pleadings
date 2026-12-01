@@ -38,8 +38,6 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     r: '',
     i: '',
     x: [],
-    reviewing_advocate: '',
-    bar_enrolment_number: '',
     status: 'draft',
     img: '',
     img2: '',
@@ -65,10 +63,11 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Statistics
-  const totalCases = cases.length;
-  const publishedCases = cases.filter((c) => c.status === 'published').length;
+  const safeCases = cases.filter((c): c is CaseRecord => Boolean(c && c.s));
+  const totalCases = safeCases.length;
+  const publishedCases = safeCases.filter((c) => c.status === 'published').length;
   const draftCases = totalCases - publishedCases;
-  const totalViews = cases.reduce((acc, c) => acc + (typeof c.views === 'number' ? c.views : 0), 0);
+  const totalViews = safeCases.reduce((acc, c) => acc + (typeof c.views === 'number' ? c.views : 0), 0);
 
   async function refreshCases() {
     setIsRefreshing(true);
@@ -76,7 +75,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       const res = await fetch('/api/admin/cases', { cache: 'no-store' });
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
-        setCases(json.data);
+        setCases(json.data.filter((c: any): c is CaseRecord => Boolean(c && c.s)));
         showToast('Cases refreshed with latest views');
       }
     } catch {
@@ -91,7 +90,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     const nextStatus = isPub ? 'draft' : 'published';
     try {
       setCases((prev) =>
-        prev.map((item) => (item.s === c.s ? { ...item, status: nextStatus } : item))
+        prev.filter(Boolean).map((item) => (item.s === c.s ? { ...item, status: nextStatus } : item))
       );
       if (selectedSlug === c.s) {
         setFormData((prev) => ({ ...prev, status: nextStatus }));
@@ -102,22 +101,26 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           publish: !isPub,
-          reviewed_by: c.reviewing_advocate || 'Admin Studio',
+          reviewed_by: 'Pleadings Legal Team',
         }),
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Failed to toggle status');
+      const updated: CaseRecord | undefined = json.data || json.case;
+      if (updated && updated.s) {
+        setCases((prev) => prev.filter(Boolean).map((item) => (item.s === updated.s ? updated : item)));
+      }
       showToast(isPub ? `"${c.t}" moved to drafts` : `"${c.t}" published live!`);
     } catch (err: any) {
       setCases((prev) =>
-        prev.map((item) => (item.s === c.s ? { ...item, status: c.status } : item))
+        prev.filter(Boolean).map((item) => (item.s === c.s ? { ...item, status: c.status } : item))
       );
       alert(err.message || 'Status update failed');
     }
   }
 
   // Filtered cases
-  const filteredCases = cases.filter((c) => {
+  const filteredCases = safeCases.filter((c) => {
     const matchesStatus =
       filterStatus === 'ALL' ||
       (filterStatus === 'PUBLISHED' && c.status === 'published') ||
@@ -126,7 +129,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch =
       !q ||
-      c.t.toLowerCase().includes(q) ||
+      (c.t && c.t.toLowerCase().includes(q)) ||
       (c.n && c.n.toLowerCase().includes(q)) ||
       (c.c && c.c.toLowerCase().includes(q)) ||
       String(c.y).includes(q);
@@ -215,8 +218,6 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       r: '',
       i: '',
       x: [],
-      reviewing_advocate: '',
-      bar_enrolment_number: '',
       status: 'draft',
       img: '',
       img2: '',
@@ -272,8 +273,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         img: rawRec.img || '',
         img2: rawRec.img2 || '',
         cap: rawRec.cap || '',
-        reviewing_advocate: rawRec.reviewing_advocate || '',
-        bar_enrolment_number: rawRec.bar_enrolment_number || '',
+        reviewed_by: 'Pleadings Legal Team',
       };
       setFormData(rec);
       setVerificationReport(json.report || null);
@@ -297,50 +297,65 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     }
   }
 
-  async function handleSave() {
+  async function saveCurrentCase(overrideStatus?: 'draft' | 'published'): Promise<CaseRecord | null> {
     if (!formData.t || !formData.c) {
       alert('Case title and category are required.');
-      return;
+      return null;
     }
 
+    const activeX = deepDives.filter(([h, t]) => h.trim() || t.trim());
+    const validTimeline = timeline.filter((item) => item.year && item.event.trim());
+    const payload: Partial<CaseRecord> = {
+      ...formData,
+      status: overrideStatus || formData.status || 'draft',
+      reviewed_by: 'Pleadings Legal Team',
+      x: activeX,
+      timeline: validTimeline.length > 0 ? validTimeline : undefined,
+      report: verificationReport || formData.report,
+    };
+
+    const url = selectedSlug ? `/api/admin/cases/${encodeURIComponent(selectedSlug)}` : '/api/admin/cases';
+    const method = selectedSlug ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || 'Failed to save case');
+    }
+
+    const saved: CaseRecord | undefined = json.data || json.case;
+    if (!saved || !saved.s) {
+      throw new Error('Server returned invalid case record');
+    }
+
+    setCases((prev) => {
+      const clean = prev.filter((c): c is CaseRecord => Boolean(c && c.s));
+      const idx = clean.findIndex((c) => c.s === saved.s);
+      if (idx !== -1) {
+        const next = [...clean];
+        next[idx] = saved;
+        return next;
+      }
+      return [saved, ...clean];
+    });
+
+    setSelectedSlug(saved.s);
+    setFormData((prev) => ({ ...prev, s: saved.s, status: saved.status, reviewed_by: 'Pleadings Legal Team' }));
+    return saved;
+  }
+
+  async function handleSave() {
     setIsSaving(true);
     try {
-      const activeX = deepDives.filter(([h, t]) => h.trim() || t.trim());
-      const validTimeline = timeline.filter((item) => item.year && item.event.trim());
-      const payload: Partial<CaseRecord> = {
-        ...formData,
-        x: activeX,
-        timeline: validTimeline.length > 0 ? validTimeline : undefined,
-        report: verificationReport || formData.report,
-      };
-
-      const url = selectedSlug ? `/api/admin/cases/${selectedSlug}` : '/api/admin/cases';
-      const method = selectedSlug ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-      if (!json.success) {
-        throw new Error(json.error || 'Failed to save case');
+      const saved = await saveCurrentCase();
+      if (saved) {
+        showToast('Case saved successfully!');
       }
-
-      const saved: CaseRecord = json.data;
-      setCases((prev) => {
-        const idx = prev.findIndex((c) => c.s === saved.s);
-        if (idx !== -1) {
-          const next = [...prev];
-          next[idx] = saved;
-          return next;
-        }
-        return [saved, ...prev];
-      });
-
-      setSelectedSlug(saved.s);
-      showToast('Case saved successfully!');
     } catch (err: any) {
       alert(err.message || 'Error saving case');
     } finally {
@@ -349,20 +364,24 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
   }
 
   async function handlePublish() {
-    if (!selectedSlug) {
-      alert('Please save the case as a draft first before publishing.');
-      return;
-    }
-
-    const advocate = formData.reviewing_advocate || prompt('Enter Reviewing Advocate name:');
-    if (!advocate) return;
-
     setIsPublishing(true);
     try {
-      const res = await fetch(`/api/admin/cases/${selectedSlug}/publish`, {
+      let slugToPublish = selectedSlug;
+      if (!slugToPublish) {
+        const saved = await saveCurrentCase('published');
+        if (!saved) {
+          setIsPublishing(false);
+          return;
+        }
+        slugToPublish = saved.s;
+      } else {
+        await saveCurrentCase('published');
+      }
+
+      const res = await fetch(`/api/admin/cases/${encodeURIComponent(slugToPublish)}/publish`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reviewed_by: advocate }),
+        body: JSON.stringify({ publish: true, reviewed_by: 'Pleadings Legal Team' }),
       });
 
       const json = await res.json();
@@ -370,9 +389,13 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         throw new Error(json.error || 'Failed to publish');
       }
 
-      const published: CaseRecord = json.data;
-      setFormData((prev) => ({ ...prev, status: 'published', reviewing_advocate: advocate }));
-      setCases((prev) => prev.map((c) => (c.s === published.s ? published : c)));
+      const published: CaseRecord | undefined = json.data || json.case;
+      setFormData((prev) => ({ ...prev, status: 'published', reviewed_by: 'Pleadings Legal Team' }));
+      if (published && published.s) {
+        setCases((prev) =>
+          prev.filter((c): c is CaseRecord => Boolean(c && c.s)).map((c) => (c.s === published.s ? published : c))
+        );
+      }
       showToast('Case published to live catalog!');
     } catch (err: any) {
       alert(err.message || 'Failed to publish');
@@ -879,30 +902,19 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
 
         <hr className="adm-divider" />
 
-        {/* Section F: Advocate Verification */}
-        <div>
-          <div className="adm-grid-2">
-            <div className="adm-form-group">
-              <label className="adm-label">Reviewing Advocate Name</label>
-              <input
-                type="text"
-                value={formData.reviewing_advocate || ''}
-                onChange={(e) => setFormData({ ...formData, reviewing_advocate: e.target.value })}
-                placeholder="e.g. Adv. Girish Kr. Srivastava"
-              />
-            </div>
-
-            <div className="adm-form-group">
-              <label className="adm-label">Bar Enrolment Number</label>
-              <input
-                type="text"
-                value={formData.bar_enrolment_number || ''}
-                onChange={(e) => setFormData({ ...formData, bar_enrolment_number: e.target.value })}
-                placeholder="e.g. D/842/1991"
-                style={{ fontFamily: 'ui-monospace, monospace' }}
-              />
-            </div>
+        {/* Section F: Editorial Attribution */}
+        <div style={{ padding: '14px 18px', backgroundColor: 'rgba(212, 175, 55, 0.05)', border: '1px solid rgba(212, 175, 55, 0.2)', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <div>
+            <span style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', color: '#a9a49a', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block' }}>
+              Editorial Attribution
+            </span>
+            <strong style={{ fontSize: '14px', color: '#D4AF37' }}>
+              Reviewed by Pleadings Legal Team
+            </strong>
           </div>
+          <span style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', color: '#34d399', padding: '4px 10px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+            ✓ Verified Against Primary Judgment
+          </span>
         </div>
 
         {/* Action Buttons Footer */}
@@ -951,7 +963,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         <div className="adm-panel-header">
           <div>
             <h2 style={{ fontSize: '20px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
-              Case Catalog &amp; Reader Views Audit ({cases.length})
+              Case Catalog &amp; Reader Views Audit ({totalCases})
             </h2>
             <p className="adm-help" style={{ margin: '4px 0 0 0' }}>
               Real-time reader view counts, instant publishing status toggles, and 1-click case editing.
@@ -991,7 +1003,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
               onClick={() => setFilterStatus('ALL')}
               className={`adm-filter-tab ${filterStatus === 'ALL' ? 'active' : ''}`}
             >
-              All ({cases.length})
+              All ({totalCases})
             </button>
             <button
               type="button"

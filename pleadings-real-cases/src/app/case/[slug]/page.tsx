@@ -7,6 +7,10 @@ import CaseCard from '../../../components/CaseCard.tsx';
 import { estimateReadTime } from '../../../lib/readTime.ts';
 import CaseReaderClient from './CaseReaderClient.tsx';
 import { WhatChangedSince } from '../../../components/WhatChangedSince.tsx';
+import { ReportErrorButton } from '../../../components/ReportErrorButton.tsx';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 interface CasePageProps {
   params: Promise<{ slug: string }>;
@@ -141,6 +145,8 @@ export default async function CasePage({ params }: CasePageProps) {
               )}
               <dt>Topic</dt>
               <dd>{c.c}</dd>
+              <dt>Reviewed by</dt>
+              <dd>Pleadings Legal Team</dd>
             </dl>
           </div>
 
@@ -168,6 +174,37 @@ export default async function CasePage({ params }: CasePageProps) {
             <a className="btn" href={judgmentUrl} target="_blank" rel="noopener noreferrer">
               Open official judgment ↗
             </a>
+          </div>
+
+          {/* Editorial Feedback & CTA Bar */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '14px',
+              padding: '20px',
+              background: 'var(--soft)',
+              border: '1px solid var(--line)',
+              borderRadius: '4px',
+              margin: '0 0 24px 0',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--mute)', marginBottom: '4px' }}>
+                Verified by Pleadings Legal Team
+              </div>
+              <p style={{ margin: 0, fontSize: '14px', color: '#33332f' }}>
+                Spot a discrepancy or want to submit a landmark judgment?
+              </p>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+              <ReportErrorButton caseSlug={c.s} caseTitle={c.t} />
+              <Link className="btn" href="/contribute" style={{ height: '38px', padding: '0 16px', fontSize: '13.5px' }}>
+                Contribute a Case →
+              </Link>
+            </div>
           </div>
         </article>
 

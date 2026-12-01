@@ -2,6 +2,7 @@ import React from 'react';
 import { caseStore } from '../../lib/caseStore';
 import AdminStudioClient from './AdminStudioClient';
 
+export const dynamic = 'force-dynamic';
 export const revalidate = 0; // always fresh in admin
 
 export default async function AdminPage() {

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { caseStore } from '../../../lib/caseStore';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const cases = await caseStore.getPublishedCases();

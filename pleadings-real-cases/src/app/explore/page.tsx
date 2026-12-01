@@ -2,7 +2,8 @@ import React, { Suspense } from 'react';
 import { caseStore } from '../../lib/caseStore.ts';
 import ExploreClient from './ExploreClient.tsx';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function ExplorePage() {
   const cases = await caseStore.getPublishedCases();

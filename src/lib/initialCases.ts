@@ -19,7 +19,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     i: 'Later challenges to laws on personal data, identity and personal choices are argued on this foundation. The ruling settled that privacy exists as a right; it did not decide every question about how far it extends.',
     src: 'https://indiankanoon.org/doc/127517806/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'kesavananda-bharati',
@@ -39,7 +39,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     i: 'Courts still test constitutional amendments against the basic structure doctrine. It is one of the main limits on legislative power in India.',
     src: 'https://indiankanoon.org/doc/257876/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'maneka-gandhi-article-21',
@@ -59,7 +59,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     i: 'This reading made Article 21 a source of many later rights and made fairness a test for state action.',
     src: 'https://indiankanoon.org/doc/1766147/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'navtej-singh-johar',
@@ -79,7 +79,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     i: 'The decision rests on dignity, equality and personal liberty. The provision continues to apply to non-consensual acts.',
     src: 'https://indiankanoon.org/doc/119980704/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'shah-bano-maintenance',
@@ -105,7 +105,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     ],
     src: 'https://indiankanoon.org/doc/823221/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'vineeta-sharma-daughters',
@@ -135,7 +135,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     ],
     src: 'https://indiankanoon.org/doc/88448937/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'vishaka-workplace-harassment',
@@ -155,7 +155,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     i: 'Parliament later passed the Sexual Harassment of Women at Workplace Act, 2013, building on these guidelines.',
     src: 'https://indiankanoon.org/doc/1031794/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'arnesh-kumar-arrest',
@@ -181,7 +181,7 @@ export const INITIAL_CASES: CaseRecord[] = [
     ],
     src: 'https://indiankanoon.org/doc/2982624/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
   {
     s: 'ima-v-vp-shantha',
@@ -201,6 +201,6 @@ export const INITIAL_CASES: CaseRecord[] = [
     i: 'Patients gained the option of consumer forums for deficiency in medical service.',
     src: 'https://indiankanoon.org/doc/723145/',
     status: 'published',
-    reviewed_by: 'Editorial Board',
+    reviewed_by: 'Pleadings Legal Team',
   },
 ];

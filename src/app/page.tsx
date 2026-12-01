@@ -6,7 +6,8 @@ import { estimateReadTime } from '../lib/readTime.ts';
 import { CATEGORIES } from '../lib/types.ts';
 import HomeClient from './HomeClient.tsx';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 const SIT = [
   ['What happens if an FIR is filed against me?', 'fir arrest'],
@@ -102,15 +103,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* About Section matching original prototype */}
+      {/* Call to Action & About Section */}
       <div className="about-s">
         <h2>Understand your rights through real cases.</h2>
         <p>
-          Pleadings turns complex court judgments into plain, natural English stories that any citizen can read and verify.
+          Pleadings turns complex court judgments into plain, natural English stories that any citizen can read and verify. Have a landmark judgment we should cover?
         </p>
-        <Link className="btn" href="/about">
-          About Pleadings
-        </Link>
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link className="btn" href="/contribute">
+            Contribute a Landmark Case →
+          </Link>
+          <Link className="btn ghost" href="/about">
+            About Pleadings
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -41,9 +41,12 @@ export default function HomeClient({ cases }: HomeClientProps) {
             </svg>
             Search cases, courts, topics or judgments…
           </button>
-          <div style={{ marginTop: '12px' }}>
-            <Link className="btn ghost" href="/explore">
-              Explore cases
+          <div style={{ marginTop: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <Link className="btn" href="/explore">
+              Browse Landmark Cases →
+            </Link>
+            <Link className="btn ghost" href="/contribute">
+              Contribute a Case
             </Link>
           </div>
         </div>

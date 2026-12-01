@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { saveSubmissionToSupabase, isSupabaseConfigured } from '../../../lib/supabase';
+import { sendCaseContributionEmails } from '../../../lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,10 +25,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Mandatory fields validation
-    if (!data.advocateName?.trim() || !data.barCouncilNo?.trim() || !data.email?.trim() || !data.phone?.trim()) {
+    // Mandatory fields validation (barCouncilNo no longer required)
+    if (!data.advocateName?.trim() || !data.email?.trim() || !data.phone?.trim()) {
       return NextResponse.json(
-        { success: false, error: 'Please fill in all mandatory Advocate Profile fields.' },
+        { success: false, error: 'Please fill in all mandatory Contributor Profile fields.' },
         { status: 400 }
       );
     }
@@ -52,11 +53,11 @@ export async function POST(req: NextRequest) {
       submittedAt: new Date().toISOString(),
       advocate: {
         name: data.advocateName.trim(),
-        barCouncilNo: data.barCouncilNo.trim(),
+        barCouncilNo: 'N/A',
         barAssociation: (data.barAssociation || 'Bar Association').trim(),
         email: data.email.trim().toLowerCase(),
         phone: data.phone.trim(),
-        designation: (data.designation || 'Advocate').trim(),
+        designation: (data.designation || 'Contributor').trim(),
       },
       caseDetails: {
         title: data.caseTitle.trim(),
@@ -81,10 +82,12 @@ export async function POST(req: NextRequest) {
       await saveSubmissionToSupabase(submissionRecord).catch(() => {});
     }
 
+    await sendCaseContributionEmails(submissionRecord).catch(() => {});
+
     return NextResponse.json({
       success: true,
       submissionId,
-      emailNotice: 'Verification acknowledgement dispatched. Editorial review underway.',
+      emailNotice: 'Verification acknowledgement dispatched. Editorial review by Pleadings Legal Team underway.',
     });
   } catch (err: any) {
     console.error('Contribute submission error:', err);

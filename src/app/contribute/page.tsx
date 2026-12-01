@@ -6,7 +6,6 @@ import Link from 'next/link';
 export default function ContributePage() {
   const [formData, setFormData] = useState({
     advocateName: '',
-    barCouncilNo: '',
     barAssociation: '',
     email: '',
     phone: '',
@@ -73,7 +72,6 @@ export default function ContributePage() {
     setSubmissionSuccess(null);
     setFormData({
       advocateName: '',
-      barCouncilNo: '',
       barAssociation: '',
       email: '',
       phone: '',
@@ -197,23 +195,8 @@ export default function ContributePage() {
                   required
                   value={formData.advocateName}
                   onChange={handleChange}
-                  placeholder="e.g. Adv. Rajesh Sharma"
+                  placeholder="e.g. Rajesh Sharma"
                   style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', border: '1px solid #e5e0d3', borderRadius: '4px', fontSize: '14px' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'ui-monospace, monospace', fontWeight: 700, textTransform: 'uppercase', color: '#6f6e69', marginBottom: '6px' }}>
-                  Bar Council Enrolment No. *
-                </label>
-                <input
-                  type="text"
-                  name="barCouncilNo"
-                  required
-                  value={formData.barCouncilNo}
-                  onChange={handleChange}
-                  placeholder="e.g. D/1428/2016 or MAH/3452/2019"
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', border: '1px solid #e5e0d3', borderRadius: '4px', fontSize: '14px', fontFamily: 'ui-monospace, monospace' }}
                 />
               </div>
 

@@ -6,6 +6,8 @@ function getCredentials() {
   const supabaseAnonKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
     '';
   const supabaseServiceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -166,11 +168,14 @@ export function hydrateCase(row: any): CaseRecord {
   // Extract Slug
   const slug = row.slug || parsedData.s || parsedData.slug;
 
-  const isPub =
-    row.publish_status === 'PUBLISHED' ||
-    row.status === 'published' ||
-    parsedData.status === 'published' ||
-    row.publish_status === 'published';
+  const rawStatus = String(
+    row.publish_status ||
+      (typeof row.status === 'string' ? row.status : '') ||
+      parsedData.publishStatus ||
+      (typeof parsedData.status === 'string' ? parsedData.status : '') ||
+      'PUBLISHED'
+  ).toUpperCase();
+  const isPub = rawStatus === 'PUBLISHED';
 
   return {
     s: slug,
@@ -189,7 +194,7 @@ export function hydrateCase(row: any): CaseRecord {
     r: decision,
     i: impact,
     src: parsedData.src || parsedData.sourceUrl || parsedData.judgmentUrl || '',
-    img: parsedData.img || parsedData.coverUrl || parsedData.heroImage || '',
+    img: parsedData.img || parsedData.coverUrl || parsedData.heroImage || row.banner_image || '',
     img2: parsedData.img2 || parsedData.secondaryImage || '',
     cap: parsedData.cap || parsedData.caption || '',
     x: parsedData.x || [],
@@ -201,7 +206,9 @@ export function hydrateCase(row: any): CaseRecord {
     catalog_blurb: parsedData.catalog_blurb || parsedData.catalogBlurb || summary,
     status: isPub ? 'published' : 'draft',
     views: Number(row.views ?? parsedData.views ?? 0),
-    reviewed_by: row.reviewed_by || parsedData.reviewed_by,
+    reviewed_by: 'Pleadings Legal Team',
+    evidence: parsedData.evidence || null,
+    report: parsedData.report || null,
     created_at: row.created_at || parsedData.created_at,
     updated_at: row.updated_at || parsedData.updated_at,
   };
@@ -211,28 +218,46 @@ export async function fetchCasesFromSupabase(): Promise<CaseRecord[]> {
   const client = getSupabaseAdminClient() || getSupabaseAnonClient();
   if (!client) return [];
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from('cases')
-    .select('slug, status, publish_status, title, views, data, evidence, report, reviewed_by, created_at, updated_at')
+    .select('*')
     .order('created_at', { ascending: false });
+
+  if (error) {
+    // Retry without order if created_at column does not exist on older schema
+    const retry = await client.from('cases').select('*');
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     console.warn('Supabase fetchCases error:', error?.message);
     return [];
   }
 
-  return (data as any[]).map(hydrateCase);
+  return (data as any[]).map(hydrateCase).filter((c) => Boolean(c.s));
 }
 
 export async function fetchCaseBySlugFromSupabase(slug: string): Promise<CaseRecord | null> {
   const client = getSupabaseAdminClient() || getSupabaseAnonClient();
-  if (!client) return null;
+  if (!client || !slug) return null;
 
-  const { data, error } = await client
+  const trimmed = slug.trim();
+  let { data, error } = await client
     .from('cases')
     .select('*')
-    .eq('slug', slug)
-    .single();
+    .eq('slug', trimmed)
+    .maybeSingle();
+
+  if (!data && !error) {
+    const ilikeRes = await client
+      .from('cases')
+      .select('*')
+      .ilike('slug', trimmed)
+      .maybeSingle();
+    data = ilikeRes.data;
+    error = ilikeRes.error;
+  }
 
   if (error || !data) return null;
 
@@ -244,26 +269,62 @@ export async function upsertCaseToSupabase(caseItem: CaseRecord): Promise<boolea
   if (!client) return false;
 
   const isPub = caseItem.status === 'published';
-  const row = {
+  const cleanPayload: CaseRecord = {
+    ...caseItem,
+    status: isPub ? 'published' : 'draft',
+    reviewed_by: 'Pleadings Legal Team',
+    updated_at: new Date().toISOString(),
+  };
+
+  const jsonData = {
+    ...cleanPayload,
+    publishStatus: isPub ? 'PUBLISHED' : 'DRAFT',
+  };
+
+  const fullRow = {
     slug: caseItem.s,
     title: { en: caseItem.t, hi: caseItem.t },
-    status: isPub ? 'published' : 'draft',
+    court: caseItem.b || 'Supreme Court of India',
+    year: Number(caseItem.y) || new Date().getFullYear(),
+    citation: caseItem.n || '',
+    status: isPub ? 'PUBLISHED' : 'DRAFT',
     publish_status: isPub ? 'PUBLISHED' : 'DRAFT',
-    data: caseItem,
-    evidence: caseItem.evidence || null,
-    report: caseItem.report || null,
-    reviewed_by: caseItem.reviewed_by || null,
+    category_tag: caseItem.c || 'Constitutional Law',
+    banner_image: caseItem.img || '',
+    views: typeof caseItem.views === 'number' ? caseItem.views : 0,
+    data: jsonData,
     updated_at: new Date().toISOString(),
   };
 
   const { error } = await client
     .from('cases')
-    .upsert(row, { onConflict: 'slug' });
+    .upsert(fullRow, { onConflict: 'slug' });
 
-  if (error) {
-    console.error('Supabase upsert error:', error.message);
-    return false;
+  if (!error) return true;
+
+  console.warn('Supabase fullRow upsert error, retrying core columns:', error.message);
+
+  // Fallback to minimal base columns in case optional schema columns differ
+  const coreRow = {
+    slug: caseItem.s,
+    title: { en: caseItem.t, hi: caseItem.t },
+    court: caseItem.b || 'Supreme Court of India',
+    year: Number(caseItem.y) || new Date().getFullYear(),
+    citation: caseItem.n || '',
+    status: isPub ? 'PUBLISHED' : 'DRAFT',
+    data: jsonData,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error: retryErr } = await client
+    .from('cases')
+    .upsert(coreRow, { onConflict: 'slug' });
+
+  if (retryErr) {
+    console.error('Supabase core upsert error:', retryErr.message);
+    throw new Error(`Database save failed: ${retryErr.message}`);
   }
+
   return true;
 }
 
@@ -367,7 +428,7 @@ export async function saveSubmissionToSupabase(submission: {
     const { error } = await client.from('advocate_submissions').insert({
       id: submission.id,
       advocate_name: submission.advocate.name,
-      bar_council_no: submission.advocate.barCouncilNo,
+      bar_council_no: submission.advocate.barCouncilNo || 'N/A',
       bar_association: submission.advocate.barAssociation,
       email: submission.advocate.email,
       phone: submission.advocate.phone,
@@ -383,6 +444,33 @@ export async function saveSubmissionToSupabase(submission: {
     if (!error) return true;
   } catch (e) {
     console.warn('Could not insert into advocate_submissions table:', e);
+  }
+  return false;
+}
+
+export async function saveErrorReportToSupabase(record: {
+  id: string;
+  slug: string;
+  episode?: string | number;
+  description: string;
+  reporterEmail?: string;
+  reportedAt: string;
+}): Promise<boolean> {
+  const client = getSupabaseAdminClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('editorial_error_reports').insert({
+      id: record.id,
+      case_slug: record.slug,
+      episode: record.episode ? String(record.episode) : null,
+      description: record.description,
+      reporter_email: record.reporterEmail || null,
+      reported_at: record.reportedAt,
+    });
+    if (!error) return true;
+  } catch (e) {
+    console.warn('Could not insert into editorial_error_reports table:', e);
   }
   return false;
 }

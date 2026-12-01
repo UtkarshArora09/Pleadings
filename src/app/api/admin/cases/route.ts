@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { caseStore } from '../../../../lib/caseStore';
 import type { CaseRecord } from '../../../../lib/types';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
@@ -25,17 +28,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const slug = body.s || body.t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const slug = (body.s || body.t || 'case')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 60);
+
     const newRecord: CaseRecord = {
       ...body,
-      s: slug,
+      s: slug || `case-${Date.now()}`,
       status: body.status || 'draft',
+      reviewed_by: 'Pleadings Legal Team',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
     const saved = await caseStore.saveCase(newRecord);
-    return NextResponse.json({ success: true, data: saved });
+    revalidatePath('/');
+    revalidatePath('/explore');
+    revalidatePath('/admin');
+    if (saved?.s) {
+      revalidatePath(`/case/${saved.s}`);
+    }
+
+    return NextResponse.json({ success: true, data: saved, case: saved });
   } catch (error: any) {
     console.error('Admin POST case failed:', error);
     return NextResponse.json(

@@ -39,8 +39,6 @@ export interface CaseRecord {
   k?: string;                 // Keywords
   sum: string;                // Case in 60 seconds (1-2 sentences)
   catalog_blurb?: string;      // Reel / Catalog blurb
-  reviewing_advocate?: string; // Advocate reviewer name
-  bar_enrolment_number?: string; // Bar council registration number
   w: string;                  // What happened? (Dispute facts)
   r: string;                  // What did the court decide? (Holding)
   i: string;                  // Why does it matter? (Impact)

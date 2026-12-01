@@ -12,7 +12,7 @@ import {
 
 let inMemoryStore: CaseRecord[] = [...INITIAL_CASES];
 let lastSyncTime = 0;
-const CACHE_TTL = 30000; // 30s cache TTL
+const CACHE_TTL = 2000; // Short 2s TTL so cross-lambda updates appear immediately
 
 export const CaseStore = {
   async getAll(publishedOnly = false): Promise<CaseRecord[]> {
@@ -40,23 +40,30 @@ export const CaseStore = {
   async getBySlug(slug: string, publishedOnly = false): Promise<CaseRecord | null> {
     const normalized = slug.trim().toLowerCase();
 
-    // Check memory first
-    const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized);
-    if (found) {
-      if (publishedOnly && found.status !== 'published') return null;
-      return found;
-    }
-
-    // Try Supabase if configured
+    // Always try authoritative Supabase lookup first across serverless instances
     if (isSupabaseConfigured()) {
       try {
         const remote = await fetchCaseBySlugFromSupabase(normalized);
         if (remote) {
-          inMemoryStore.push(remote);
+          const idx = inMemoryStore.findIndex((c) => c.s.toLowerCase() === normalized);
+          if (idx >= 0) {
+            inMemoryStore[idx] = remote;
+          } else {
+            inMemoryStore.unshift(remote);
+          }
           if (publishedOnly && remote.status !== 'published') return null;
           return remote;
         }
-      } catch {}
+      } catch (err) {
+        console.warn('CaseStore remote getBySlug warning:', err);
+      }
+    }
+
+    // Fallback to pre-seeded/memory store
+    const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized);
+    if (found) {
+      if (publishedOnly && found.status !== 'published') return null;
+      return found;
     }
 
     return null;
@@ -69,6 +76,7 @@ export const CaseStore = {
       .replace(/^-|-$/g, '')
       .slice(0, 60) || `case-${Date.now()}`;
 
+    await this.getAll(false);
     let uniqueSlug = slug;
     let counter = 2;
     while (inMemoryStore.some((c) => c.s === uniqueSlug)) {
@@ -97,19 +105,22 @@ export const CaseStore = {
       img: record.img || '',
       img2: record.img2 || '',
       timeline: record.timeline,
+      catalog_blurb: record.catalog_blurb || record.sum || '',
       status: record.status || 'draft',
-      reviewed_by: record.reviewed_by || null,
+      reviewed_by: 'Pleadings Legal Team',
       evidence: record.evidence || null,
       report: record.report || null,
+      views: typeof record.views === 'number' ? record.views : 0,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
-    inMemoryStore.unshift(newCase);
-
     if (isSupabaseConfigured()) {
-      await upsertCaseToSupabase(newCase).catch(() => {});
+      await upsertCaseToSupabase(newCase);
     }
+
+    inMemoryStore.unshift(newCase);
+    lastSyncTime = 0;
 
     return newCase;
   },
@@ -122,40 +133,48 @@ export const CaseStore = {
       ...existing,
       ...updates,
       s: existing.s, // slug remains stable
+      reviewed_by: 'Pleadings Legal Team',
       updated_at: new Date().toISOString(),
     };
+
+    if (isSupabaseConfigured()) {
+      await upsertCaseToSupabase(updated);
+    }
 
     const idx = inMemoryStore.findIndex((c) => c.s === existing.s);
     if (idx >= 0) {
       inMemoryStore[idx] = updated;
+    } else {
+      inMemoryStore.unshift(updated);
     }
-
-    if (isSupabaseConfigured()) {
-      await upsertCaseToSupabase(updated).catch(() => {});
-    }
+    lastSyncTime = 0;
 
     return updated;
   },
 
-  async publish(slug: string, reviewedBy: string): Promise<CaseRecord | null> {
+  async publish(slug: string, _reviewedBy = 'Pleadings Legal Team'): Promise<CaseRecord | null> {
     return this.update(slug, {
       status: 'published',
-      reviewed_by: reviewedBy,
+      reviewed_by: 'Pleadings Legal Team',
     });
   },
 
   async unpublish(slug: string): Promise<CaseRecord | null> {
     return this.update(slug, {
       status: 'draft',
+      reviewed_by: 'Pleadings Legal Team',
     });
   },
 
   async delete(slug: string): Promise<boolean> {
+    await this.getAll(false);
     const beforeCount = inMemoryStore.length;
     inMemoryStore = inMemoryStore.filter((c) => c.s !== slug);
+    lastSyncTime = 0;
 
     if (isSupabaseConfigured()) {
-      await deleteCaseFromSupabase(slug).catch(() => {});
+      const deleted = await deleteCaseFromSupabase(slug).catch(() => false);
+      return deleted || inMemoryStore.length < beforeCount;
     }
 
     return inMemoryStore.length < beforeCount;
