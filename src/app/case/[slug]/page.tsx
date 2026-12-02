@@ -1,10 +1,12 @@
 import React from 'react';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { caseStore } from '../../../lib/caseStore.ts';
 import CategoryArt from '../../../components/CategoryArt.tsx';
 import CaseCard from '../../../components/CaseCard.tsx';
 import { estimateReadTime } from '../../../lib/readTime.ts';
+import { buildCaseShareCopy } from '../../../lib/shareCard.ts';
 import CaseReaderClient from './CaseReaderClient.tsx';
 import { WhatChangedSince } from '../../../components/WhatChangedSince.tsx';
 import { ReportErrorButton } from '../../../components/ReportErrorButton.tsx';
@@ -14,6 +16,31 @@ export const revalidate = 0;
 
 interface CasePageProps {
   params: Promise<{ slug: string }>;
+}
+
+async function resolveBaseUrl(): Promise<string> {
+  const configured = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.SITE_URL ||
+    process.env.URL ||
+    ''
+  ).trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured.replace(/\/+$/, '');
+  }
+
+  try {
+    const hdrs = await headers();
+    const host = (hdrs.get('x-forwarded-host') || hdrs.get('host') || '').trim();
+    if (host) {
+      const proto =
+        (hdrs.get('x-forwarded-proto') || '').split(',')[0].trim() ||
+        (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
+      return `${proto}://${host}`;
+    }
+  } catch {}
+
+  return 'https://pleadings.in';
 }
 
 export async function generateMetadata({ params }: CasePageProps) {
@@ -26,19 +53,16 @@ export async function generateMetadata({ params }: CasePageProps) {
     };
   }
 
-  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://pleadings.in').trim().replace(/\/+$/, '');
-  const canonicalUrl = `${baseUrl}/case/${encodeURIComponent(c.s)}`;
-  const description = c.catalog_blurb || c.sum;
-  const ogImage =
-    c.img && !c.img.startsWith('data:')
-      ? /^https?:\/\//i.test(c.img)
-        ? c.img
-        : `${baseUrl}${c.img.startsWith('/') ? c.img : `/${c.img}`}`
-      : undefined;
+  const baseUrl = await resolveBaseUrl();
+  const encodedSlug = encodeURIComponent(c.s);
+  const canonicalUrl = `${baseUrl}/case/${encodedSlug}`;
+  const ogImageUrl = `${baseUrl}/case/${encodedSlug}/opengraph-image`;
+  const readTime = estimateReadTime(c);
+  const shareCopy = buildCaseShareCopy(c, readTime);
 
   return {
-    title: `${c.t} — Pleadings`,
-    description,
+    title: shareCopy.title,
+    description: shareCopy.ogDescription,
     keywords: c.k ? c.k.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
     alternates: {
       canonical: canonicalUrl,
@@ -46,16 +70,24 @@ export async function generateMetadata({ params }: CasePageProps) {
     openGraph: {
       type: 'article',
       url: canonicalUrl,
-      title: `${c.t} — Pleadings`,
-      description,
+      title: shareCopy.ogTitle,
+      description: shareCopy.ogDescription,
       siteName: 'Pleadings',
-      ...(ogImage ? { images: [{ url: ogImage, alt: c.t }] } : {}),
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: 'image/png',
+          alt: `${c.t} — Pleadings`,
+        },
+      ],
     },
     twitter: {
-      card: ogImage ? 'summary_large_image' : 'summary',
-      title: `${c.t} — Pleadings`,
-      description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      card: 'summary_large_image',
+      title: shareCopy.ogTitle,
+      description: shareCopy.ogDescription,
+      images: [ogImageUrl],
     },
   };
 }

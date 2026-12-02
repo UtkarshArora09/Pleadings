@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CaseRecord } from '../../../lib/types.ts';
+import { estimateReadTime } from '../../../lib/readTime.ts';
+import { buildCaseShareCopy } from '../../../lib/shareCard.ts';
 import { showToast } from '../../../components/Toast.tsx';
 
 interface CaseReaderClientProps {
@@ -12,8 +14,11 @@ interface CaseReaderClientProps {
 export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) {
   const router = useRouter();
   const [isBookmarked, setIsBookmarked] = useState(false);
+  const [shareUrl, setShareUrl] = useState(`/case/${encodeURIComponent(caseRecord.s)}`);
 
   useEffect(() => {
+    setShareUrl(window.location.href);
+
     try {
       const saved = JSON.parse(localStorage.getItem('pl_saved') || '[]');
       if (Array.isArray(saved) && saved.includes(caseRecord.s)) {
@@ -28,6 +33,9 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
       }).catch(() => {});
     }
   }, [caseRecord.s]);
+
+  const readTime = estimateReadTime(caseRecord);
+  const shareCopy = buildCaseShareCopy(caseRecord, readTime);
 
   function handleToggleBookmark() {
     try {
@@ -60,16 +68,16 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
     if (navigator.share) {
       navigator
         .share({
-          title: `${caseRecord.t} — Pleadings`,
-          text: caseRecord.sum,
+          title: shareCopy.title,
+          text: shareCopy.text,
           url,
         })
         .catch(() => {});
     } else {
       navigator.clipboard
-        .writeText(url)
+        .writeText(shareCopy.formatWithUrl(url))
         .then(() => {
-          showToast('Link copied to clipboard');
+          showToast('Brief & link copied — ready to share');
         })
         .catch(() => {
           showToast('Link: ' + url);
@@ -77,8 +85,7 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
     }
   }
 
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(`${caseRecord.t} — ${currentUrl}`)}`;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(shareCopy.formatWithUrl(shareUrl))}`;
 
   return (
     <div className="ch">

@@ -68,7 +68,7 @@ export default function CategoryArt({ category, year, className = '' }: Category
   return (
     <svg
       viewBox="0 0 400 225"
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
       className={`w-full h-full block ${className}`}
     >
