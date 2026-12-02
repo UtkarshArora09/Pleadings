@@ -175,7 +175,8 @@ export function hydrateCase(row: any): CaseRecord {
       (typeof parsedData.status === 'string' ? parsedData.status : '') ||
       'PUBLISHED'
   ).toUpperCase();
-  const isPub = rawStatus === 'PUBLISHED';
+  const isArchived = rawStatus === 'ARCHIVED' || parsedData.deleted === true;
+  const isPub = !isArchived && rawStatus === 'PUBLISHED';
 
   return {
     s: slug,
@@ -204,7 +205,7 @@ export function hydrateCase(row: any): CaseRecord {
       ? row.timeline
       : undefined,
     catalog_blurb: parsedData.catalog_blurb || parsedData.catalogBlurb || summary,
-    status: isPub ? 'published' : 'draft',
+    status: isArchived ? 'archived' : isPub ? 'published' : 'draft',
     views: Number(row.views ?? parsedData.views ?? 0),
     reviewed_by: 'Pleadings Legal Team',
     evidence: parsedData.evidence || null,
@@ -268,17 +269,25 @@ export async function upsertCaseToSupabase(caseItem: CaseRecord): Promise<boolea
   const client = getSupabaseAdminClient();
   if (!client) return false;
 
-  const isPub = caseItem.status === 'published';
-  const cleanPayload: CaseRecord = {
+  const isArchived = caseItem.status === 'archived';
+  const isPub = !isArchived && caseItem.status === 'published';
+  const dbStatus = isArchived ? 'ARCHIVED' : isPub ? 'PUBLISHED' : 'DRAFT';
+
+  const cleanPayload: CaseRecord & { deleted?: boolean } = {
     ...caseItem,
-    status: isPub ? 'published' : 'draft',
+    status: isArchived ? 'archived' : isPub ? 'published' : 'draft',
     reviewed_by: 'Pleadings Legal Team',
     updated_at: new Date().toISOString(),
   };
+  if (isArchived) {
+    cleanPayload.deleted = true;
+  } else {
+    delete cleanPayload.deleted;
+  }
 
   const jsonData = {
     ...cleanPayload,
-    publishStatus: isPub ? 'PUBLISHED' : 'DRAFT',
+    publishStatus: dbStatus,
   };
 
   const fullRow = {
@@ -287,8 +296,8 @@ export async function upsertCaseToSupabase(caseItem: CaseRecord): Promise<boolea
     court: caseItem.b || 'Supreme Court of India',
     year: Number(caseItem.y) || new Date().getFullYear(),
     citation: caseItem.n || '',
-    status: isPub ? 'PUBLISHED' : 'DRAFT',
-    publish_status: isPub ? 'PUBLISHED' : 'DRAFT',
+    status: dbStatus,
+    publish_status: dbStatus,
     category_tag: caseItem.c || 'Constitutional Law',
     banner_image: caseItem.img || '',
     views: typeof caseItem.views === 'number' ? caseItem.views : 0,
@@ -311,7 +320,7 @@ export async function upsertCaseToSupabase(caseItem: CaseRecord): Promise<boolea
     court: caseItem.b || 'Supreme Court of India',
     year: Number(caseItem.y) || new Date().getFullYear(),
     citation: caseItem.n || '',
-    status: isPub ? 'PUBLISHED' : 'DRAFT',
+    status: dbStatus,
     data: jsonData,
     updated_at: new Date().toISOString(),
   };
@@ -330,14 +339,20 @@ export async function upsertCaseToSupabase(caseItem: CaseRecord): Promise<boolea
 
 export async function deleteCaseFromSupabase(slug: string): Promise<boolean> {
   const client = getSupabaseAdminClient();
-  if (!client) return false;
+  if (!client || !slug) return false;
 
+  const trimmed = slug.trim();
   const { error } = await client
     .from('cases')
     .delete()
-    .eq('slug', slug);
+    .ilike('slug', trimmed);
 
-  return !error;
+  if (error) {
+    console.error('Supabase delete case error:', error.message);
+    throw new Error(`Database delete failed: ${error.message}`);
+  }
+
+  return true;
 }
 
 export async function incrementCaseViewsAtomicInSupabase(slug: string): Promise<number | null> {

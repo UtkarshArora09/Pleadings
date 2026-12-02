@@ -280,6 +280,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         img: rawRec.img || '',
         img2: rawRec.img2 || '',
         cap: rawRec.cap || '',
+        src: rawRec.src || '',
         reviewed_by: 'Pleadings Legal Team',
       };
       setFormData(rec);
@@ -415,13 +416,13 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     if (!confirm('Are you sure you want to delete this case?')) return;
 
     try {
-      const res = await fetch(`/api/admin/cases/${slug}`, { method: 'DELETE' });
+      const res = await fetch(`/api/admin/cases/${encodeURIComponent(slug)}`, { method: 'DELETE' });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Failed to delete');
 
-      setCases((prev) => prev.filter((c) => c.s !== slug));
-      if (selectedSlug === slug) handleReset();
-      showToast('Case deleted');
+      setCases((prev) => prev.filter((c) => c && c.s.toLowerCase() !== slug.toLowerCase()));
+      if (selectedSlug && selectedSlug.toLowerCase() === slug.toLowerCase()) handleReset();
+      showToast('Case deleted permanently');
     } catch (err: any) {
       alert(err.message || 'Error deleting case');
     }
@@ -639,6 +640,57 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
               value={formData.o || ''}
               onChange={(e) => setFormData({ ...formData, o: e.target.value })}
               placeholder="e.g. Right to privacy held fundamental under Article 21"
+            />
+          </div>
+
+          <div className="adm-grid-2">
+            <div className="adm-form-group">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <label className="adm-label" style={{ margin: 0 }}>Official Judgment Link (URL)</label>
+                {formData.src && (
+                  <a
+                    href={formData.src}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', color: '#D4AF37', textDecoration: 'underline' }}
+                  >
+                    Test Link ↗
+                  </a>
+                )}
+              </div>
+              <input
+                type="url"
+                value={formData.src || ''}
+                onChange={(e) => setFormData({ ...formData, src: e.target.value })}
+                placeholder="https://indiankanoon.org/doc/... or https://main.sci.gov.in/..."
+                style={{ fontFamily: 'ui-monospace, monospace', fontSize: '13px' }}
+              />
+              <span className="adm-help">
+                Used by the &quot;Open official judgment ↗&quot; button on the public case page.
+              </span>
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">Key Statutes &amp; Legal Provisions</label>
+              <input
+                type="text"
+                value={formData.l || ''}
+                onChange={(e) => setFormData({ ...formData, l: e.target.value })}
+                placeholder="e.g. Sections 302, 79 IPC; Article 21 of the Constitution"
+              />
+              <span className="adm-help">
+                Shown in the &quot;At a glance&quot; table on the case page.
+              </span>
+            </div>
+          </div>
+
+          <div className="adm-form-group">
+            <label className="adm-label">Search Keywords (Comma-Separated)</label>
+            <input
+              type="text"
+              value={formData.k || ''}
+              onChange={(e) => setFormData({ ...formData, k: e.target.value })}
+              placeholder="e.g. mistake of fact, good faith, section 79 ipc, acquittal"
             />
           </div>
         </div>

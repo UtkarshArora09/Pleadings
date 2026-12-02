@@ -11,40 +11,57 @@ import {
 } from './supabase.ts';
 
 let inMemoryStore: CaseRecord[] = [...INITIAL_CASES];
-let lastSyncTime = 0;
-const CACHE_TTL = 2000; // Short 2s TTL so cross-lambda updates appear immediately
+const deletedSlugsMemory = new Set<string>();
+const INITIAL_SLUG_SET = new Set(INITIAL_CASES.map((c) => c.s.toLowerCase()));
 
 export const CaseStore = {
   async getAll(publishedOnly = false): Promise<CaseRecord[]> {
-    if (isSupabaseConfigured() && Date.now() - lastSyncTime > CACHE_TTL) {
+    if (isSupabaseConfigured()) {
       try {
         const dbCases = await fetchCasesFromSupabase();
-        if (dbCases.length > 0) {
-          // Merge with initial cases so pre-seeded cases are never lost
-          const existingSlugs = new Set(dbCases.map((c) => c.s));
-          const nonOverwrittenInitial = INITIAL_CASES.filter((c) => !existingSlugs.has(c.s));
-          inMemoryStore = [...dbCases, ...nonOverwrittenInitial];
-          lastSyncTime = Date.now();
-        }
+        const dbSlugSet = new Set(dbCases.map((c) => c.s.toLowerCase()));
+        const archivedSlugs = new Set(
+          dbCases.filter((c) => c.status === 'archived').map((c) => c.s.toLowerCase())
+        );
+
+        const activeDbCases = dbCases.filter(
+          (c) => c.status !== 'archived' && !deletedSlugsMemory.has(c.s.toLowerCase())
+        );
+
+        const remainingSeeds = INITIAL_CASES.filter((c) => {
+          const low = c.s.toLowerCase();
+          return !dbSlugSet.has(low) && !archivedSlugs.has(low) && !deletedSlugsMemory.has(low);
+        });
+
+        inMemoryStore = [...activeDbCases, ...remainingSeeds];
       } catch (err) {
         console.warn('CaseStore sync exception:', err);
       }
     }
 
+    const visible = inMemoryStore.filter(
+      (c) => c.status !== 'archived' && !deletedSlugsMemory.has(c.s.toLowerCase())
+    );
+
     if (publishedOnly) {
-      return inMemoryStore.filter((c) => c.status === 'published');
+      return visible.filter((c) => c.status === 'published');
     }
-    return inMemoryStore;
+    return visible;
   },
 
   async getBySlug(slug: string, publishedOnly = false): Promise<CaseRecord | null> {
     const normalized = slug.trim().toLowerCase();
+    if (!normalized || deletedSlugsMemory.has(normalized)) return null;
 
-    // Always try authoritative Supabase lookup first across serverless instances
+    // Always query authoritative Supabase first across serverless instances
     if (isSupabaseConfigured()) {
       try {
         const remote = await fetchCaseBySlugFromSupabase(normalized);
         if (remote) {
+          if (remote.status === 'archived') {
+            inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
+            return null;
+          }
           const idx = inMemoryStore.findIndex((c) => c.s.toLowerCase() === normalized);
           if (idx >= 0) {
             inMemoryStore[idx] = remote;
@@ -54,13 +71,23 @@ export const CaseStore = {
           if (publishedOnly && remote.status !== 'published') return null;
           return remote;
         }
+
+        // Not present in Supabase: only return if it is an un-deleted pre-seeded case
+        const seedFallback = INITIAL_CASES.find((c) => c.s.toLowerCase() === normalized);
+        if (seedFallback) {
+          if (publishedOnly && seedFallback.status !== 'published') return null;
+          return seedFallback;
+        }
+        // Clean stale entry from local cache if deleted on another lambda
+        inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
+        return null;
       } catch (err) {
         console.warn('CaseStore remote getBySlug warning:', err);
       }
     }
 
-    // Fallback to pre-seeded/memory store
-    const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized);
+    // Fallback when Supabase is not configured (local mock mode)
+    const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized && c.status !== 'archived');
     if (found) {
       if (publishedOnly && found.status !== 'published') return null;
       return found;
@@ -119,8 +146,8 @@ export const CaseStore = {
       await upsertCaseToSupabase(newCase);
     }
 
+    deletedSlugsMemory.delete(uniqueSlug.toLowerCase());
     inMemoryStore.unshift(newCase);
-    lastSyncTime = 0;
 
     return newCase;
   },
@@ -147,7 +174,6 @@ export const CaseStore = {
     } else {
       inMemoryStore.unshift(updated);
     }
-    lastSyncTime = 0;
 
     return updated;
   },
@@ -167,17 +193,28 @@ export const CaseStore = {
   },
 
   async delete(slug: string): Promise<boolean> {
-    await this.getAll(false);
-    const beforeCount = inMemoryStore.length;
-    inMemoryStore = inMemoryStore.filter((c) => c.s !== slug);
-    lastSyncTime = 0;
+    const normalized = slug.trim().toLowerCase();
+    if (!normalized) return false;
+
+    const seedItem = INITIAL_CASES.find((c) => c.s.toLowerCase() === normalized);
 
     if (isSupabaseConfigured()) {
-      const deleted = await deleteCaseFromSupabase(slug).catch(() => false);
-      return deleted || inMemoryStore.length < beforeCount;
+      if (INITIAL_SLUG_SET.has(normalized) && seedItem) {
+        // Store ARCHIVED tombstone so pre-seeded initial cases never come back on other lambdas
+        await upsertCaseToSupabase({
+          ...seedItem,
+          s: seedItem.s,
+          status: 'archived',
+        });
+      } else {
+        await deleteCaseFromSupabase(normalized);
+      }
     }
 
-    return inMemoryStore.length < beforeCount;
+    deletedSlugsMemory.add(normalized);
+    inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
+
+    return true;
   },
 
   async recordView(slug: string): Promise<number> {

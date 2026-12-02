@@ -21,7 +21,7 @@ export default function SavedPage() {
           return;
         }
 
-        const res = await fetch('/api/cases');
+        const res = await fetch('/api/cases', { cache: 'no-store' });
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
           const matched = json.data.filter((c: CaseRecord) => slugs.includes(c.s));

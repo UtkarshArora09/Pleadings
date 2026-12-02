@@ -46,7 +46,12 @@ export default async function CasePage({ params }: CasePageProps) {
     .map((o) => o.item);
 
   const readTime = estimateReadTime(c);
-  const judgmentUrl = c.src || `https://indiankanoon.org/search/?formInput=${encodeURIComponent(`"${c.t}"`)}`;
+  const rawSrc = (c.src || '').trim();
+  const judgmentUrl = rawSrc
+    ? /^https?:\/\//i.test(rawSrc)
+      ? rawSrc
+      : `https://${rawSrc}`
+    : `https://indiankanoon.org/search/?formInput=${encodeURIComponent(`"${c.t}"`)}`;
 
   return (
     <div className="wrap">
