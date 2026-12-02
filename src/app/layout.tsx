@@ -2,9 +2,42 @@ import type { Metadata } from 'next';
 import './globals.css';
 import PublicShell from '../components/PublicShell';
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://pleadings.in').trim().replace(/\/+$/, '');
+
 export const metadata: Metadata = {
-  title: 'Pleadings — Real cases. Told like stories.',
-  description: 'Indian court cases explained in clean, humanized English with strict zero-hallucination verification against original judgments.',
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: 'Pleadings — Indian law, made clear.',
+    template: '%s',
+  },
+  description:
+    'We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
+  openGraph: {
+    type: 'website',
+    locale: 'en_IN',
+    url: siteUrl,
+    siteName: 'Pleadings',
+    title: 'Pleadings — Indian law, made clear.',
+    description:
+      'We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Pleadings — Indian law, made clear.',
+    description:
+      'We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-snippet': -1,
+      'max-image-preview': 'large',
+      'max-video-preview': -1,
+    },
+  },
   icons: {
     icon: '/logo.png',
   },

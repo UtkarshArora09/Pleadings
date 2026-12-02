@@ -19,10 +19,44 @@ interface CasePageProps {
 export async function generateMetadata({ params }: CasePageProps) {
   const { slug } = await params;
   const c = await caseStore.getCaseBySlug(slug);
-  if (!c) return { title: 'Case Not Found — Pleadings' };
+  if (!c) {
+    return {
+      title: 'Case Not Found — Pleadings',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://pleadings.in').trim().replace(/\/+$/, '');
+  const canonicalUrl = `${baseUrl}/case/${encodeURIComponent(c.s)}`;
+  const description = c.catalog_blurb || c.sum;
+  const ogImage =
+    c.img && !c.img.startsWith('data:')
+      ? /^https?:\/\//i.test(c.img)
+        ? c.img
+        : `${baseUrl}${c.img.startsWith('/') ? c.img : `/${c.img}`}`
+      : undefined;
+
   return {
     title: `${c.t} — Pleadings`,
-    description: c.catalog_blurb || c.sum,
+    description,
+    keywords: c.k ? c.k.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      type: 'article',
+      url: canonicalUrl,
+      title: `${c.t} — Pleadings`,
+      description,
+      siteName: 'Pleadings',
+      ...(ogImage ? { images: [{ url: ogImage, alt: c.t }] } : {}),
+    },
+    twitter: {
+      card: ogImage ? 'summary_large_image' : 'summary',
+      title: `${c.t} — Pleadings`,
+      description,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
   };
 }
 

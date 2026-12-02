@@ -25,6 +25,7 @@ export async function POST(
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/admin');
+    revalidatePath('/sitemap.xml');
     revalidatePath(`/case/${slug}`);
 
     return NextResponse.json({ success: true, data: updated, case: updated });

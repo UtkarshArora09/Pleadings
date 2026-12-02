@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/admin');
+    revalidatePath('/sitemap.xml');
     if (saved?.s) {
       revalidatePath(`/case/${saved.s}`);
     }

@@ -3,6 +3,9 @@ import React from 'react';
 export const metadata = {
   title: 'About Pleadings — Indian law, made clear.',
   description: 'We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
+  alternates: {
+    canonical: 'https://pleadings.in/about',
+  },
 };
 
 export default function AboutPage() {

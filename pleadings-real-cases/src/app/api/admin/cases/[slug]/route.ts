@@ -37,6 +37,7 @@ export async function PUT(
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/admin');
+    revalidatePath('/sitemap.xml');
     revalidatePath(`/case/${slug}`);
 
     return NextResponse.json({ success: true, data: updated, case: updated });
@@ -58,6 +59,7 @@ export async function DELETE(
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/admin');
+    revalidatePath('/sitemap.xml');
     revalidatePath(`/case/${slug}`);
     return NextResponse.json({ success });
   } catch (error: any) {

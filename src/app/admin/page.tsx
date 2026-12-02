@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { caseStore } from '../../lib/caseStore';
 import AdminStudioClient from './AdminStudioClient';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0; // always fresh in admin
+
+export const metadata: Metadata = {
+  title: 'Admin Studio — Pleadings',
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminPage() {
   const cases = await caseStore.getAllCases();
