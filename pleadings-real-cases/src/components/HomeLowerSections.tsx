@@ -3,10 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import type { CaseRecord } from '../lib/types';
-import { CATEGORIES } from '../lib/types';
+import { SITUATION_QUESTIONS } from '../lib/situations';
 import CaseCard from './CaseCard';
 import { useLanguage } from './LanguageContext';
-import { UI_COPY, translateCategory } from '../lib/hindiDictionary';
+import { UI_COPY } from '../lib/hindiDictionary';
 
 interface HomeLowerSectionsProps {
   latest: CaseRecord[];
@@ -31,15 +31,25 @@ export default function HomeLowerSections({ latest }: HomeLowerSectionsProps) {
         </div>
       </section>
 
-      {/* Explore by Category */}
-      <section className="s">
+      {/* Common Real-Life Legal Questions (moved where categories previously sat) */}
+      <section className="s" aria-label={lang === 'hi' ? 'सामान्य कानूनी सवाल' : 'Common legal questions'}>
         <div className="sh">
-          <h2>{ui.exploreByCategory}</h2>
+          <h2>{lang === 'hi' ? 'अक्सर पूछे जाने वाले कानूनी सवाल' : 'Common legal questions'}</h2>
+          <Link href="/explore">{ui.allCases}</Link>
         </div>
-        <div className="chips" role="group" aria-label={ui.exploreByCategory}>
-          {CATEGORIES.map((cat: string) => (
-            <Link key={cat} className="chip" href={`/explore?cat=${encodeURIComponent(cat)}`}>
-              {translateCategory(cat, lang)}
+        <div>
+          {SITUATION_QUESTIONS.map((item) => (
+            <Link
+              key={item.query}
+              className="q"
+              href={
+                item.topic
+                  ? `/explore?topic=${encodeURIComponent(item.topic)}&q=${encodeURIComponent(item.query)}`
+                  : `/explore?q=${encodeURIComponent(item.query)}`
+              }
+            >
+              <span>{lang === 'hi' ? item.questionHi : item.question}</span>
+              <span>›</span>
             </Link>
           ))}
         </div>

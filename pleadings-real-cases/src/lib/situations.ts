@@ -74,6 +74,55 @@ export const EVERYDAY_TOPICS: EverydayTopic[] = [
   },
 ];
 
+export interface CategoryCardMeta {
+  id: string;
+  tagline: string;
+  taglineHi: string;
+}
+
+export const CATEGORY_CARDS: CategoryCardMeta[] = [
+  {
+    id: 'Criminal Law',
+    tagline: 'Bail, arrest, FIR safeguards & criminal liability',
+    taglineHi: 'जमानत, गिरफ्तारी, एफआईआर नियम और आपराधिक दायित्व',
+  },
+  {
+    id: 'Constitutional Law',
+    tagline: 'Fundamental rights, privacy, liberty & state limits',
+    taglineHi: 'मौलिक अधिकार, गोपनीयता, स्वतंत्रता और संवैधानिक सीमाएँ',
+  },
+  {
+    id: 'Civil Law',
+    tagline: 'Disputes, contracts, remedies & civil rights',
+    taglineHi: 'दीवानी विवाद, अनुबंध, मुआवजा और नागरिक अधिकार',
+  },
+  {
+    id: 'Family Law',
+    tagline: 'Marriage, divorce, maintenance & guardianship',
+    taglineHi: 'विवाह, तलाक, भरण-पोषण और पारिवारिक अधिकार',
+  },
+  {
+    id: 'Property',
+    tagline: 'Inheritance, ancestral shares, rent & land rights',
+    taglineHi: 'विरासत, पैतृक संपत्ति, किराया और भूमि अधिकार',
+  },
+  {
+    id: 'Service Law',
+    tagline: 'Workplace protections, employment & service rules',
+    taglineHi: 'कार्यस्थल सुरक्षा, रोजगार और सेवा नियम',
+  },
+  {
+    id: 'Consumer Law',
+    tagline: 'Defective services, healthcare, refunds & complaints',
+    taglineHi: 'खराब सेवाएं, अस्पताल, रिफंड और उपभोक्ता शिकायतें',
+  },
+  {
+    id: 'Commercial Law',
+    tagline: 'Business contracts, insolvency & corporate disputes',
+    taglineHi: 'व्यापार अनुबंध, दिवाला और वाणिज्यिक विवाद',
+  },
+];
+
 export const SITUATION_QUESTIONS: SituationQuestion[] = [
   {
     question: 'What happens if an FIR is filed against me?',

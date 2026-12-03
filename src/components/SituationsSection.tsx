@@ -2,63 +2,81 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { EVERYDAY_TOPICS, SITUATION_QUESTIONS } from '../lib/situations';
+import { EVERYDAY_TOPICS, CATEGORY_CARDS } from '../lib/situations';
 import { useLanguage } from './LanguageContext';
-import { UI_COPY } from '../lib/hindiDictionary';
+import { UI_COPY, translateCategory } from '../lib/hindiDictionary';
 
 export default function SituationsSection() {
   const { lang } = useLanguage();
   const ui = UI_COPY[lang];
 
   return (
-    <section className="s" aria-label={ui.exploreBySituation}>
-      <div className="sh">
-        <div>
-          <h2>{ui.exploreBySituation}</h2>
-          <p style={{ color: 'var(--mute)', margin: '4px 0 0', fontSize: '15px' }}>
-            {ui.exploreBySituationLead}
-          </p>
-        </div>
-        <Link href="/explore">{ui.allCases}</Link>
-      </div>
-
-      {/* Expanded Everyday Rights Topics */}
-      <div className="topic-grid" role="list" aria-label={ui.everydayTopicsLabel}>
-        {EVERYDAY_TOPICS.map((topic) => (
-          <Link
-            key={topic.id}
-            role="listitem"
-            href={`/explore?topic=${encodeURIComponent(topic.id)}`}
-            className="topic-card"
-          >
-            <div className="topic-title">
-              {lang === 'hi' ? topic.labelHi : topic.label}
-              <span aria-hidden="true">→</span>
-            </div>
-            <p className="topic-sub">
-              {lang === 'hi' ? topic.taglineHi : topic.tagline}
+    <>
+      {/* Explore by Situation */}
+      <section className="s" aria-label={ui.exploreBySituation}>
+        <div className="sh">
+          <div>
+            <h2>{ui.exploreBySituation}</h2>
+            <p style={{ color: 'var(--mute)', margin: '4px 0 0', fontSize: '15px' }}>
+              {ui.exploreBySituationLead}
             </p>
-          </Link>
-        ))}
-      </div>
+          </div>
+          <Link href="/explore">{ui.allCases}</Link>
+        </div>
 
-      {/* Common Real-Life Legal Questions */}
-      <div style={{ marginTop: '14px' }}>
-        {SITUATION_QUESTIONS.map((item) => (
-          <Link
-            key={item.query}
-            className="q"
-            href={
-              item.topic
-                ? `/explore?topic=${encodeURIComponent(item.topic)}&q=${encodeURIComponent(item.query)}`
-                : `/explore?q=${encodeURIComponent(item.query)}`
-            }
-          >
-            <span>{lang === 'hi' ? item.questionHi : item.question}</span>
-            <span>›</span>
-          </Link>
-        ))}
-      </div>
-    </section>
+        <div className="topic-grid" role="list" aria-label={ui.everydayTopicsLabel}>
+          {EVERYDAY_TOPICS.map((topic) => (
+            <Link
+              key={topic.id}
+              role="listitem"
+              href={`/explore?topic=${encodeURIComponent(topic.id)}`}
+              className="topic-card"
+            >
+              <div className="topic-title">
+                {lang === 'hi' ? topic.labelHi : topic.label}
+                <span aria-hidden="true">→</span>
+              </div>
+              <p className="topic-sub">
+                {lang === 'hi' ? topic.taglineHi : topic.tagline}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Explore by Category (Matching Situation Card Grid Design) */}
+      <section className="s" aria-label={ui.exploreByCategory}>
+        <div className="sh">
+          <div>
+            <h2>{ui.exploreByCategory}</h2>
+            <p style={{ color: 'var(--mute)', margin: '4px 0 0', fontSize: '15px' }}>
+              {lang === 'hi'
+                ? 'कानूनी क्षेत्र के अनुसार सभी प्रमुख निर्णय देखें।'
+                : 'Browse landmark judgments organised by area of Indian law.'}
+            </p>
+          </div>
+          <Link href="/explore">{ui.allCases}</Link>
+        </div>
+
+        <div className="topic-grid" role="list" aria-label={ui.exploreByCategory}>
+          {CATEGORY_CARDS.map((cat) => (
+            <Link
+              key={cat.id}
+              role="listitem"
+              href={`/explore?cat=${encodeURIComponent(cat.id)}`}
+              className="topic-card"
+            >
+              <div className="topic-title">
+                {translateCategory(cat.id, lang)}
+                <span aria-hidden="true">→</span>
+              </div>
+              <p className="topic-sub">
+                {lang === 'hi' ? cat.taglineHi : cat.tagline}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }
