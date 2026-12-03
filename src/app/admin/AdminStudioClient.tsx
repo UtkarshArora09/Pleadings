@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import type { CaseRecord, VerificationReport } from '../../lib/types';
 import { CATEGORIES } from '../../lib/types';
+import { buildWhatThisMeans } from '../../lib/whatThisMeans';
 import { showToast } from '../../components/Toast';
 import CategoryArt from '../../components/CategoryArt';
 
@@ -37,6 +38,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     w: '',
     r: '',
     i: '',
+    what_this_means: { facts: '', question: '', decision: '', dailyLife: '' },
     x: [],
     status: 'draft',
     img: '',
@@ -182,7 +184,16 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
 
   function handleSelectCase(c: CaseRecord) {
     setSelectedSlug(c.s);
-    setFormData({ ...c });
+    const derived = buildWhatThisMeans(c);
+    setFormData({
+      ...c,
+      what_this_means: {
+        facts: c.what_this_means?.facts ?? derived.facts,
+        question: c.what_this_means?.question ?? derived.question,
+        decision: c.what_this_means?.decision ?? derived.decision,
+        dailyLife: c.what_this_means?.dailyLife ?? derived.dailyLife,
+      },
+    });
     const xList = c.x || [];
     setDeepDives([
       [xList[0]?.[0] || '', xList[0]?.[1] || ''],
@@ -217,6 +228,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       w: '',
       r: '',
       i: '',
+      what_this_means: { facts: '', question: '', decision: '', dailyLife: '' },
       x: [],
       status: 'draft',
       img: '',
@@ -283,6 +295,13 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
         src: rawRec.src || '',
         reviewed_by: 'Pleadings Legal Team',
       };
+      const autoWtm = buildWhatThisMeans(rec);
+      rec.what_this_means = {
+        facts: rawRec.what_this_means?.facts || autoWtm.facts,
+        question: rawRec.what_this_means?.question || autoWtm.question,
+        decision: rawRec.what_this_means?.decision || autoWtm.decision,
+        dailyLife: rawRec.what_this_means?.dailyLife || autoWtm.dailyLife,
+      };
       setFormData(rec);
       setVerificationReport(json.report || null);
       setSelectedSlug(null);
@@ -313,8 +332,19 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
 
     const activeX = deepDives.filter(([h, t]) => h.trim() || t.trim());
     const validTimeline = timeline.filter((item) => item.year && item.event.trim());
+    const rawWtm = formData.what_this_means || {};
+    const cleanedWtm = {
+      facts: (rawWtm.facts || '').trim(),
+      question: (rawWtm.question || '').trim(),
+      decision: (rawWtm.decision || '').trim(),
+      dailyLife: (rawWtm.dailyLife || '').trim(),
+    };
+    const hasWtm = Boolean(
+      cleanedWtm.facts || cleanedWtm.question || cleanedWtm.decision || cleanedWtm.dailyLife
+    );
     const payload: Partial<CaseRecord> = {
       ...formData,
+      what_this_means: hasWtm ? cleanedWtm : undefined,
       status: overrideStatus || formData.status || 'draft',
       reviewed_by: 'Pleadings Legal Team',
       x: activeX,
@@ -765,6 +795,104 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
                 onChange={(e) => setFormData({ ...formData, i: e.target.value })}
                 placeholder="Precedential value under Article 141, societal effect, and direct takeaways for citizens."
                 style={{ lineHeight: 1.6 }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <hr className="adm-divider" />
+
+        {/* Section C2: What This Means For You (Fixed 4-Part Reader Box) */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+            <div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', margin: '0 0 4px 0' }}>
+                What This Means For You Box (4-Part Reader Edge)
+              </h3>
+              <p className="adm-help" style={{ margin: 0 }}>
+                Shown on every case page and used automatically on the social Share Card.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="adm-btn-secondary"
+              style={{ fontSize: '11px', padding: '6px 14px' }}
+              onClick={() => {
+                const candidate = { ...formData, what_this_means: undefined } as CaseRecord;
+                const generated = buildWhatThisMeans(candidate);
+                setFormData((prev) => ({
+                  ...prev,
+                  what_this_means: generated,
+                }));
+                showToast('Auto-filled "What this means for you" from narrative');
+              }}
+            >
+              Auto-fill from Narrative
+            </button>
+          </div>
+
+          <div className="adm-grid-2" style={{ gap: '16px' }}>
+            <div className="adm-form-group">
+              <label className="adm-label">1. Facts (Short Case Background)</label>
+              <textarea
+                rows={3}
+                value={formData.what_this_means?.facts || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    what_this_means: { ...(prev.what_this_means || {}), facts: e.target.value },
+                  }))
+                }
+                placeholder="1–2 crisp sentences stating the core facts of the case."
+                style={{ lineHeight: 1.55 }}
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">2. Question (Core Issue Answered)</label>
+              <textarea
+                rows={3}
+                value={formData.what_this_means?.question || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    what_this_means: { ...(prev.what_this_means || {}), question: e.target.value },
+                  }))
+                }
+                placeholder="e.g. Can the Government stop you from travelling abroad without hearing your side?"
+                style={{ lineHeight: 1.55 }}
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">3. Decision (Clear Court Holding)</label>
+              <textarea
+                rows={3}
+                value={formData.what_this_means?.decision || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    what_this_means: { ...(prev.what_this_means || {}), decision: e.target.value },
+                  }))
+                }
+                placeholder="e.g. No. Your right to travel is part of personal liberty, and any restriction must be fair, just and reasonable."
+                style={{ lineHeight: 1.55 }}
+              />
+            </div>
+
+            <div className="adm-form-group">
+              <label className="adm-label">4. What It Means In Daily Life (Everyday Takeaway)</label>
+              <textarea
+                rows={3}
+                value={formData.what_this_means?.dailyLife || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    what_this_means: { ...(prev.what_this_means || {}), dailyLife: e.target.value },
+                  }))
+                }
+                placeholder="e.g. Unfair rules can't take away your rights. You always deserve a fair chance to explain."
+                style={{ lineHeight: 1.55 }}
               />
             </div>
           </div>

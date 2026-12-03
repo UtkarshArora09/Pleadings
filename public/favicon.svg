@@ -1,31 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <!-- Dark theme background -->
-  <rect width="128" height="128" rx="28" fill="#0E1016"/>
-  <rect x="2" y="2" width="124" height="124" rx="26" stroke="#FFFFFF" stroke-width="1.5" stroke-opacity="0.15"/>
-  
-  <g transform="translate(19, 14)">
-    <!-- 1. Top Crimson Red Accent Bar -->
-    <rect x="6" y="8" width="36" height="5" rx="1.5" fill="#E50914" />
-
-    <!-- 2. Top Capital Molding -->
-    <rect x="9" y="13" width="30" height="3.5" rx="0.5" fill="#FFFFFF" />
-
-    <!-- 3. Pillar Shaft Base Body -->
-    <rect x="13" y="16.5" width="22" height="63.5" fill="#FFFFFF" />
-
-    <!-- 4. Classical Fluting Grooves -->
-    <line x1="17.5" y1="20" x2="17.5" y2="76" stroke="#0E1016" stroke-width="2" stroke-linecap="round" />
-    <line x1="24" y1="20" x2="24" y2="76" stroke="#0E1016" stroke-width="2" stroke-linecap="round" />
-    <line x1="30.5" y1="20" x2="30.5" y2="76" stroke="#0E1016" stroke-width="2" stroke-linecap="round" />
-
-    <!-- 5. Lower Base Plinth -->
-    <rect x="9" y="80" width="30" height="3.5" rx="0.5" fill="#FFFFFF" />
-    <rect x="6" y="83.5" width="36" height="5.5" rx="1.5" fill="#FFFFFF" />
-
-    <!-- 6. Serif Bowl of P -->
+  <rect width="128" height="128" rx="24" fill="#111110"/>
+  <g transform="translate(18, 13) scale(1.06)">
+    <!-- Top Crimson Lintel Bar -->
+    <rect x="4" y="8" width="38" height="6" rx="1.5" fill="#E50914" />
+    <!-- Upper Capital Molding -->
+    <rect x="8" y="16" width="30" height="4" rx="0.8" fill="#FFFFFF" />
+    <!-- Vertical Fluted Pillar Shaft -->
+    <rect x="12" y="19.5" width="22" height="59" fill="#FFFFFF" />
+    <!-- Bold Serif P Bowl (overlapped cleanly into shaft) -->
     <path
-      d="M35 13 C 58 13, 80 23, 80 45 C 80 66, 58 72, 35 72 V 60.5 C 51 60.5, 64 55, 64 45 C 64 33, 51 24.5, 35 24.5 Z"
+      d="M32 16 C 62 16, 82 25, 82 44.5 C 82 63.5, 62 71, 32 71 V 58.5 C 52 58.5, 64 53.5, 64 44.5 C 64 34, 52 27.5, 32 27.5 Z"
       fill="#FFFFFF"
     />
+    <line x1="17.5" y1="23" x2="17.5" y2="75" stroke="#111110" stroke-width="2.2" stroke-linecap="round" />
+    <line x1="23" y1="23" x2="23" y2="75" stroke="#111110" stroke-width="2.2" stroke-linecap="round" />
+    <line x1="28.5" y1="23" x2="28.5" y2="75" stroke="#111110" stroke-width="2.2" stroke-linecap="round" />
+    <!-- Lower Plinth -->
+    <rect x="8" y="78" width="30" height="4" rx="0.8" fill="#FFFFFF" />
+    <rect x="4" y="82" width="38" height="6" rx="1.5" fill="#FFFFFF" />
   </g>
 </svg>

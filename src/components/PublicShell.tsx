@@ -7,6 +7,7 @@ import BottomNav from './BottomNav';
 import Footer from './Footer';
 import ProgressBar from './ProgressBar';
 import Toast from './Toast';
+import { LanguageProvider } from './LanguageContext';
 
 export default function PublicShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -23,13 +24,13 @@ export default function PublicShell({ children }: { children: React.ReactNode })
   }
 
   return (
-    <>
+    <LanguageProvider>
       <ProgressBar />
       <Header />
       <main className="flex-1 pb-16 md:pb-0">{children}</main>
       <Footer />
       <BottomNav />
       <Toast />
-    </>
+    </LanguageProvider>
   );
 }

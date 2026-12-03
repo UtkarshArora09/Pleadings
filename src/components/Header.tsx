@@ -3,6 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import LanguageToggle from './LanguageToggle';
+import { useLanguage } from './LanguageContext';
+import { UI_COPY } from '../lib/hindiDictionary';
 
 interface HeaderProps {
   onOpenSearch?: () => void;
@@ -11,6 +14,8 @@ interface HeaderProps {
 export default function Header({ onOpenSearch }: HeaderProps) {
   const pathname = usePathname();
   const [savedCount, setSavedCount] = useState<number>(0);
+  const { lang } = useLanguage();
+  const ui = UI_COPY[lang];
 
   useEffect(() => {
     function updateCount() {
@@ -39,22 +44,23 @@ export default function Header({ onOpenSearch }: HeaderProps) {
         </Link>
         <nav className="dnav" aria-label="Main">
           <Link href="/" className={pathname === '/' ? 'on' : ''}>
-            Home
+            {ui.navHome}
           </Link>
           <Link href="/explore" className={pathname.startsWith('/explore') ? 'on' : ''}>
-            Explore
+            {ui.navExplore}
           </Link>
           <Link href="/saved" className={pathname.startsWith('/saved') ? 'on' : ''}>
-            Saved
+            {ui.navSaved}
           </Link>
           <Link href="/contribute" className={pathname.startsWith('/contribute') ? 'on' : ''}>
-            Contribute
+            {ui.navContribute}
           </Link>
           <Link href="/about" className={pathname.startsWith('/about') ? 'on' : ''}>
-            About
+            {ui.navAbout}
           </Link>
         </nav>
         <div className="sp" />
+        <LanguageToggle compact />
         <button
           type="button"
           className="ib"

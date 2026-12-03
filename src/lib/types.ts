@@ -42,6 +42,12 @@ export interface CaseRecord {
   w: string;                  // What happened? (Dispute facts)
   r: string;                  // What did the court decide? (Holding)
   i: string;                  // Why does it matter? (Impact)
+  what_this_means?: {         // Fixed 4-part "What this means for you" editorial box
+    facts?: string;
+    question?: string;
+    decision?: string;
+    dailyLife?: string;
+  };
   src?: string;               // Official judgment URL
   cap?: string;               // Caption for second image
   x?: [string, string][];     // Deep dive sections [[heading, text], ...]

@@ -10,7 +10,6 @@ export function trimAtBoundary(input: string, maxLen: number): string {
 
   const slice = text.slice(0, maxLen);
 
-  // Prefer ending at a clean sentence boundary if reasonably long
   const lastPeriod = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('? '), slice.lastIndexOf('! '));
   if (lastPeriod >= Math.floor(maxLen * 0.55)) {
     return slice.slice(0, lastPeriod + 1).trim();
@@ -37,15 +36,39 @@ export function buildShareTitle(c: Pick<CaseRecord, 't' | 'y'>): string {
   return title.includes(yearStr) ? title : `${title} (${yearStr})`;
 }
 
+/**
+ * Generates an SEO-friendly page `<title>` such as:
+ * "Maneka Gandhi case explained in simple words (1978) — Pleadings"
+ */
+export function buildSeoCaseTitle(c: Pick<CaseRecord, 't' | 'y'>): string {
+  const full = cleanText(c.t);
+  const vsMatch = full.match(/^(.+?)\s+(?:v\.?|vs\.?|versus)\s+(.+)$/i);
+  let shortCaseName = full;
+
+  if (vsMatch) {
+    const petitioner = vsMatch[1].trim();
+    const genericLead = /^(state(\s+of)?|union\s+of\s+india|directorate|commissioner|municipal|registrar|public\s+prosecutor|the\s+state|govt\.?|government)\b/i;
+    if (!genericLead.test(petitioner) && petitioner.length >= 4 && petitioner.length <= 42) {
+      shortCaseName = petitioner.replace(/\(Retd\.?\)/i, '').replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  const hasSimplePhrase = /explained in simple words/i.test(shortCaseName);
+  const seoCore = hasSimplePhrase
+    ? shortCaseName
+    : `${shortCaseName} case explained in simple words`;
+
+  return c.y ? `${seoCore} (${c.y}) — Pleadings` : `${seoCore} — Pleadings`;
+}
+
 export interface CaseShareCopy {
   title: string;
+  seoTitle: string;
   headline: string;
   metaLine: string;
   brief: string;
   verdict: string;
-  /** Concise ad-style brief + CTA (without raw URL, ideal for Web Share API `text`). */
   text: string;
-  /** Full formatted message including the clickable URL (ideal for WhatsApp & clipboard). */
   formatWithUrl: (url: string) => string;
   ogTitle: string;
   ogDescription: string;
@@ -54,43 +77,51 @@ export interface CaseShareCopy {
 export function buildCaseShareCopy(
   c: Pick<CaseRecord, 't' | 'y' | 'c' | 'o' | 'sum' | 'catalog_blurb'>,
   readTime: number,
+  dailyTakeaway?: string,
 ): CaseShareCopy {
   const headline = buildShareTitle(c);
+  const seoTitle = buildSeoCaseTitle(c);
   const verdict = buildShortVerdict(c.o, 62);
   const brief = buildBriefHook(c, 128);
+  const meaningLine = dailyTakeaway ? trimAtBoundary(dailyTakeaway, 110) : '';
 
   const metaParts = [cleanText(c.c) || 'Landmark Judgment', `${readTime} min read`];
   if (verdict) metaParts.push(verdict);
   const metaLine = metaParts.join(' · ');
 
-  const text = [
+  const lines = [
     `⚖️ ${headline}`,
     metaLine,
     '',
     brief,
-    '',
-    '👉 Click to read full case:',
-  ]
-    .filter((line, idx, arr) => !(line === '' && (idx === 0 || arr[idx - 1] === '')))
-    .join('\n');
+  ];
+
+  if (meaningLine && meaningLine !== brief) {
+    lines.push('', `💡 What it means for you: ${meaningLine}`);
+  }
+
+  lines.push('', '👉 Click to read full case:');
+
+  const text = lines.join('\n');
 
   const ogDescription = [
     brief,
-    verdict ? `Ruling: ${verdict}.` : '',
-    `Read the plain-English breakdown in ${readTime} min — tap to see the full case.`,
+    meaningLine ? `What it means for you: ${meaningLine}` : verdict ? `Ruling: ${verdict}.` : '',
+    `Read in ${readTime} min — tap for full case.`,
   ]
     .filter(Boolean)
     .join(' ');
 
   return {
-    title: `${c.t} — Pleadings`,
+    title: seoTitle,
+    seoTitle,
     headline,
     metaLine,
     brief,
     verdict,
     text,
     formatWithUrl: (url: string) => `${text}\n${url}`,
-    ogTitle: `${headline} · ${cleanText(c.c) || 'Pleadings'}`,
+    ogTitle: `${headline} — Case Explained | Pleadings`,
     ogDescription: trimAtBoundary(ogDescription, 195),
   };
 }

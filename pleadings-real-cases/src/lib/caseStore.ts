@@ -125,6 +125,7 @@ export const CaseStore = {
       w: record.w || '',
       r: record.r || '',
       i: record.i || '',
+      what_this_means: record.what_this_means,
       p: record.p || 99,
       src: record.src || '',
       cap: record.cap || '',

@@ -1,15 +1,11 @@
 import React from 'react';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { caseStore } from '../../../lib/caseStore.ts';
-import CategoryArt from '../../../components/CategoryArt.tsx';
-import CaseCard from '../../../components/CaseCard.tsx';
 import { estimateReadTime } from '../../../lib/readTime.ts';
 import { buildCaseShareCopy } from '../../../lib/shareCard.ts';
-import CaseReaderClient from './CaseReaderClient.tsx';
-import { WhatChangedSince } from '../../../components/WhatChangedSince.tsx';
-import { ReportErrorButton } from '../../../components/ReportErrorButton.tsx';
+import { buildWhatThisMeans } from '../../../lib/whatThisMeans.ts';
+import CaseArticleClient from '../../../components/CaseArticleClient.tsx';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -58,12 +54,22 @@ export async function generateMetadata({ params }: CasePageProps) {
   const canonicalUrl = `${baseUrl}/case/${encodedSlug}`;
   const ogImageUrl = `${baseUrl}/case/${encodedSlug}/opengraph-image`;
   const readTime = estimateReadTime(c);
-  const shareCopy = buildCaseShareCopy(c, readTime);
+  const breakdown = buildWhatThisMeans(c);
+  const shareCopy = buildCaseShareCopy(c, readTime, breakdown.dailyLife);
+  const baseKeywords = c.k ? c.k.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const seoKeywords = Array.from(
+    new Set([
+      ...baseKeywords,
+      `${c.t} explained in simple words`,
+      `${c.c} landmark case India`,
+      'Indian court judgment summary',
+    ])
+  );
 
   return {
-    title: shareCopy.title,
+    title: shareCopy.seoTitle,
     description: shareCopy.ogDescription,
-    keywords: c.k ? c.k.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+    keywords: seoKeywords,
     alternates: {
       canonical: canonicalUrl,
     },
@@ -79,7 +85,7 @@ export async function generateMetadata({ params }: CasePageProps) {
           width: 1200,
           height: 630,
           type: 'image/png',
-          alt: `${c.t} — Pleadings`,
+          alt: `${c.t} — Case Explained | Pleadings`,
         },
       ],
     },
@@ -112,6 +118,11 @@ export default async function CasePage({ params }: CasePageProps) {
     .map((o) => o.item);
 
   const readTime = estimateReadTime(c);
+  const breakdown = buildWhatThisMeans(c);
+  const shareCopy = buildCaseShareCopy(c, readTime, breakdown.dailyLife);
+  const baseUrl = await resolveBaseUrl();
+  const canonicalUrl = `${baseUrl}/case/${encodeURIComponent(c.s)}`;
+
   const rawSrc = (c.src || '').trim();
   const judgmentUrl = rawSrc
     ? /^https?:\/\//i.test(rawSrc)
@@ -119,178 +130,41 @@ export default async function CasePage({ params }: CasePageProps) {
       : `https://${rawSrc}`
     : `https://indiankanoon.org/search/?formInput=${encodeURIComponent(`"${c.t}"`)}`;
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: shareCopy.seoTitle,
+    alternativeHeadline: c.t,
+    description: shareCopy.ogDescription,
+    about: breakdown.question,
+    articleSection: c.c,
+    datePublished: c.created_at || `${c.y}-01-01`,
+    dateModified: c.updated_at || c.created_at || `${c.y}-01-01`,
+    url: canonicalUrl,
+    image: `${baseUrl}/case/${encodeURIComponent(c.s)}/opengraph-image`,
+    author: {
+      '@type': 'Organization',
+      name: 'Pleadings Legal Team',
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Pleadings',
+      url: baseUrl,
+    },
+  };
+
   return (
-    <div className="wrap">
-      <div className="cols">
-        <article className="cs">
-          {/* Header Action Bar */}
-          <CaseReaderClient caseRecord={c} />
-
-          <div className="cat">{c.c}</div>
-          <h1>{c.t}</h1>
-          <p className="by">
-            Supreme Court of India · {c.d || c.y} · {readTime} min read
-          </p>
-          {c.n && <p className="by" style={{ marginTop: '2px' }}>{c.n}</p>}
-          {c.o && <span className="verdict">{c.o}</span>}
-
-          {/* Cover Art / Image */}
-          <div className="cover">
-            {c.img ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={c.img} alt="" loading="lazy" />
-            ) : (
-              <CategoryArt category={c.c} year={c.y} />
-            )}
-          </div>
-
-          {/* 60 Seconds Summary */}
-          <div className="sixty">
-            <div className="t">Quick case</div>
-            <h2>The case in 60 seconds</h2>
-            <p className="intro">{c.sum}</p>
-          </div>
-
-          {/* 01 Dispute */}
-          <div className="qs">
-            <span className="n">01 · The dispute</span>
-            <h3>What happened?</h3>
-            <p>{c.w}</p>
-          </div>
-
-          {/* 02 Decision */}
-          <div className="qs key">
-            <span className="n">02 · The decision</span>
-            <h3>What did the court decide?</h3>
-            <p>{c.r}</p>
-          </div>
-
-          {/* 03 Impact */}
-          <div className="qs">
-            <span className="n">03 · The impact</span>
-            <h3>Why does it matter?</h3>
-            <p>{c.i}</p>
-          </div>
-
-          {/* Optional Second Image */}
-          {c.img2 && (
-            <figure className="fig">
-              <div className="cover">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.img2} alt="" loading="lazy" />
-              </div>
-              {c.cap && <figcaption>{c.cap}</figcaption>}
-            </figure>
-          )}
-
-          {/* Chronological Evolution / What Changed Since */}
-          {c.timeline && c.timeline.length > 0 && (
-            <WhatChangedSince timeline={c.timeline} />
-          )}
-
-          {/* At a Glance Table */}
-          <div className="blk">
-            <h2>At a glance</h2>
-            <dl className="gl">
-              <dt>Court</dt>
-              <dd>Supreme Court of India</dd>
-              <dt>Judgment date</dt>
-              <dd>{c.d || String(c.y)}</dd>
-              {c.b && (
-                <>
-                  <dt>Bench</dt>
-                  <dd>{c.b}</dd>
-                </>
-              )}
-              {c.n && (
-                <>
-                  <dt>Citation</dt>
-                  <dd>{c.n}</dd>
-                </>
-              )}
-              {c.l && (
-                <>
-                  <dt>Key law</dt>
-                  <dd>{c.l}</dd>
-                </>
-              )}
-              <dt>Topic</dt>
-              <dd>{c.c}</dd>
-              <dt>Reviewed by</dt>
-              <dd>Pleadings Legal Team</dd>
-            </dl>
-          </div>
-
-          {/* Deeper Dive Sections */}
-          {c.x && c.x.length > 0 && (
-            <div className="blk">
-              <h2>Deeper dive</h2>
-              <div className="deep">
-                {c.x.map(([heading, text], idx) => (
-                  <div key={idx}>
-                    <h3>{heading}</h3>
-                    <p>{text}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Read Original Judgment Box */}
-          <div className="src">
-            <h2>Read the original judgment</h2>
-            <p>
-              Official text from court archives, with every argument, precedent and concurring opinion.
-            </p>
-            <a className="btn" href={judgmentUrl} target="_blank" rel="noopener noreferrer">
-              Open official judgment ↗
-            </a>
-          </div>
-
-          {/* Editorial Feedback & CTA Bar */}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '14px',
-              padding: '20px',
-              background: 'var(--soft)',
-              border: '1px solid var(--line)',
-              borderRadius: '4px',
-              margin: '0 0 24px 0',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--mute)', marginBottom: '4px' }}>
-                Verified by Pleadings Legal Team
-              </div>
-              <p style={{ margin: 0, fontSize: '14px', color: '#33332f' }}>
-                Spot a discrepancy or want to submit a landmark judgment?
-              </p>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
-              <ReportErrorButton caseSlug={c.s} caseTitle={c.t} />
-              <Link className="btn" href="/contribute" style={{ height: '38px', padding: '0 16px', fontSize: '13.5px' }}>
-                Contribute a Case →
-              </Link>
-            </div>
-          </div>
-        </article>
-
-        {/* Sidebar: Related Cases */}
-        <aside>
-          <div className="sh" style={{ marginTop: '6px' }}>
-            <h2>Related cases</h2>
-          </div>
-          <div className="list">
-            {rel.map((item) => (
-              <CaseCard key={item.s} caseRecord={item} />
-            ))}
-          </div>
-        </aside>
-      </div>
-    </div>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <CaseArticleClient
+        caseRecord={c}
+        relatedCases={rel}
+        judgmentUrl={judgmentUrl}
+        readTime={readTime}
+      />
+    </>
   );
 }

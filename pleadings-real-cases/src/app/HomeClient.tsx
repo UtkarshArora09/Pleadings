@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { CaseRecord } from '../lib/types.ts';
 import SearchModal from '../components/SearchModal.tsx';
+import { useLanguage } from '../components/LanguageContext';
+import { UI_COPY } from '../lib/hindiDictionary';
 
 interface HomeClientProps {
   cases: CaseRecord[];
@@ -11,6 +13,8 @@ interface HomeClientProps {
 
 export default function HomeClient({ cases }: HomeClientProps) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const { lang } = useLanguage();
+  const ui = UI_COPY[lang];
 
   useEffect(() => {
     function handleOpenSearch() {
@@ -24,11 +28,11 @@ export default function HomeClient({ cases }: HomeClientProps) {
     <>
       <div className="hero">
         <div>
-          <div className="kick">The Indian legal case library</div>
-          <h1>Indian law, made clear.</h1>
+          <div className="kick">{ui.heroKick}</div>
+          <h1>{ui.heroTitle}</h1>
         </div>
         <div>
-          <p>We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.</p>
+          <p>{ui.heroLead}</p>
           <button
             type="button"
             className="sbox"
@@ -39,14 +43,14 @@ export default function HomeClient({ cases }: HomeClientProps) {
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-4-4" />
             </svg>
-            Search cases, courts, topics or judgments…
+            {ui.heroSearch}
           </button>
           <div style={{ marginTop: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <Link className="btn" href="/explore">
-              Explore cases
+              {ui.exploreCases}
             </Link>
             <Link className="btn ghost" href="/about">
-              How we work
+              {ui.howWeWork}
             </Link>
           </div>
         </div>

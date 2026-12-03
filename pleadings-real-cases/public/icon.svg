@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="24" fill="#111110"/>
+  <g transform="translate(18, 13) scale(1.06)">
+    <!-- Top Crimson Lintel Bar -->
+    <rect x="4" y="8" width="38" height="6" rx="1.5" fill="#E50914" />
+    <!-- Upper Capital Molding -->
+    <rect x="8" y="16" width="30" height="4" rx="0.8" fill="#FFFFFF" />
+    <!-- Vertical Fluted Pillar Shaft -->
+    <rect x="12" y="19.5" width="22" height="59" fill="#FFFFFF" />
+    <!-- Bold Serif P Bowl (overlapped cleanly into shaft) -->
+    <path
+      d="M32 16 C 62 16, 82 25, 82 44.5 C 82 63.5, 62 71, 32 71 V 58.5 C 52 58.5, 64 53.5, 64 44.5 C 64 34, 52 27.5, 32 27.5 Z"
+      fill="#FFFFFF"
+    />
+    <line x1="17.5" y1="23" x2="17.5" y2="75" stroke="#111110" stroke-width="2.2" stroke-linecap="round" />
+    <line x1="23" y1="23" x2="23" y2="75" stroke="#111110" stroke-width="2.2" stroke-linecap="round" />
+    <line x1="28.5" y1="23" x2="28.5" y2="75" stroke="#111110" stroke-width="2.2" stroke-linecap="round" />
+    <!-- Lower Plinth -->
+    <rect x="8" y="78" width="30" height="4" rx="0.8" fill="#FFFFFF" />
+    <rect x="4" y="82" width="38" height="6" rx="1.5" fill="#FFFFFF" />
+  </g>
+</svg>

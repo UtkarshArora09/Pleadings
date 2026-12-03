@@ -4,6 +4,9 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { CaseRecord } from '../lib/types';
 import { estimateReadTime } from '../lib/readTime';
+import { useLanguage } from './LanguageContext';
+import { UI_COPY, translateCategory } from '../lib/hindiDictionary';
+import { useTranslatedCase } from '../lib/useTranslatedCase';
 
 interface FeaturedCaseCarouselProps {
   cases: CaseRecord[];
@@ -36,16 +39,45 @@ export default function FeaturedCaseCarousel({ cases }: FeaturedCaseCarouselProp
   if (featuredPool.length === 0) return null;
 
   const active = featuredPool[activeIndex] || featuredPool[0];
-  const readTime = estimateReadTime(active);
 
-  function goToSlide(idx: number) {
-    if (idx === activeIndex) return;
-    setPhase('fading');
-    setTimeout(() => {
-      setActiveIndex(idx);
-      setPhase('visible');
-    }, 280);
-  }
+  return (
+    <FeaturedSlide
+      active={active}
+      featuredPool={featuredPool}
+      activeIndex={activeIndex}
+      phase={phase}
+      setIsPaused={setIsPaused}
+      goToSlide={(idx) => {
+        if (idx === activeIndex) return;
+        setPhase('fading');
+        setTimeout(() => {
+          setActiveIndex(idx);
+          setPhase('visible');
+        }, 280);
+      }}
+    />
+  );
+}
+
+function FeaturedSlide({
+  active,
+  featuredPool,
+  activeIndex,
+  phase,
+  setIsPaused,
+  goToSlide,
+}: {
+  active: CaseRecord;
+  featuredPool: CaseRecord[];
+  activeIndex: number;
+  phase: 'visible' | 'fading';
+  setIsPaused: (b: boolean) => void;
+  goToSlide: (idx: number) => void;
+}) {
+  const { lang } = useLanguage();
+  const ui = UI_COPY[lang];
+  const translated = useTranslatedCase(active, lang);
+  const readTime = estimateReadTime(active);
 
   return (
     <div
@@ -91,13 +123,13 @@ export default function FeaturedCaseCarousel({ cases }: FeaturedCaseCarouselProp
           <span className="yr" aria-hidden="true">
             {active.y}
           </span>
-          <div className="kick">Featured case</div>
-          <h2>{active.t}</h2>
-          <p>{active.sum}</p>
+          <div className="kick">{ui.featuredCase}</div>
+          <h2>{translated.t}</h2>
+          <p>{translated.sum}</p>
           <div className="meta" style={{ textTransform: 'none' }}>
-            {active.b || 'Supreme Court of India'} · {active.y} · {active.c} · {readTime} min read
+            {translated.b || ui.supremeCourt} · {active.y} · {translateCategory(active.c, lang)} · {readTime} {ui.minRead}
           </div>
-          <span className="rd">Read the case</span>
+          <span className="rd">{ui.readTheCase}</span>
         </div>
       </Link>
 

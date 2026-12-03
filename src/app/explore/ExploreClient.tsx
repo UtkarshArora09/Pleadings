@@ -4,6 +4,9 @@ import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { CaseRecord } from '../../lib/types.ts';
 import { CATEGORIES } from '../../lib/types.ts';
+import { EVERYDAY_TOPICS, matchesSituationTopic, matchesSmartQuery } from '../../lib/situations.ts';
+import { useLanguage } from '../../components/LanguageContext';
+import { UI_COPY, translateCategory } from '../../lib/hindiDictionary';
 import CaseCard from '../../components/CaseCard.tsx';
 
 interface ExploreClientProps {
@@ -14,9 +17,13 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
   const searchParams = useSearchParams();
   const initialCategory = searchParams.get('cat') || searchParams.get('category') || '';
   const initialQ = searchParams.get('q') || '';
+  const initialTopic = searchParams.get('topic') || '';
+  const { lang } = useLanguage();
+  const ui = UI_COPY[lang];
 
   const [query, setQuery] = useState(initialQ);
   const [selectedCat, setSelectedCat] = useState(initialCategory);
+  const [selectedTopic, setSelectedTopic] = useState(initialTopic);
   const [selectedYear, setSelectedYear] = useState('');
   const [sortBy, setSortBy] = useState<'latest' | 'oldest' | 'priority'>('latest');
   const [showFilterSheet, setShowFilterSheet] = useState(false);
@@ -31,13 +38,12 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
   }, [cases]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     const res = cases.filter((c) => {
       if (selectedCat && c.c !== selectedCat) return false;
       if (selectedYear && String(c.y) !== selectedYear) return false;
-      if (!q) return true;
-      const searchable = `${c.t} ${c.c} ${c.n || ''} ${c.k || ''} ${c.l || ''} ${c.sum || ''} ${c.o || ''} ${c.w || ''}`.toLowerCase();
-      return searchable.includes(q);
+      if (selectedTopic && !matchesSituationTopic(c, selectedTopic)) return false;
+      if (query.trim() && !matchesSmartQuery(c, query)) return false;
+      return true;
     });
 
     if (sortBy === 'latest') {
@@ -49,25 +55,30 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
     }
 
     return res;
-  }, [cases, query, selectedCat, selectedYear, sortBy]);
+  }, [cases, query, selectedCat, selectedTopic, selectedYear, sortBy]);
 
   const paged = filtered.slice(0, visibleCount);
 
   function handleClear() {
     setQuery('');
     setSelectedCat('');
+    setSelectedTopic('');
     setSelectedYear('');
     setSortBy('latest');
     setVisibleCount(6);
   }
 
-  const hasFilters = Boolean(query || selectedCat || selectedYear || sortBy !== 'latest');
+  const hasFilters = Boolean(query || selectedCat || selectedTopic || selectedYear || sortBy !== 'latest');
 
   return (
     <div className="wrap pg">
-      <div className="kick">The library</div>
-      <h1>Explore cases</h1>
-      <p className="lead">Search and filter Indian landmark judgments by topic, year and court.</p>
+      <div className="kick">{lang === 'hi' ? 'लाइब्रेरी' : 'The library'}</div>
+      <h1>{ui.exploreCases}</h1>
+      <p className="lead">
+        {lang === 'hi'
+          ? 'विषय, अधिकार, वर्ष और अदालत के अनुसार भारतीय मामलों को खोजें।'
+          : 'Search and filter Indian landmark judgments by rights topic, category, year and court.'}
+      </p>
 
       {/* Search bar + Filters button */}
       <div className="fbar">
@@ -78,7 +89,7 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
           </svg>
           <input
             id="fq"
-            placeholder="Search in library…"
+            placeholder={lang === 'hi' ? 'लाइब्रेरी में खोजें…' : 'Search in library…'}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -93,25 +104,49 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
           className="fbtn"
           onClick={() => setShowFilterSheet(true)}
         >
-          Filters{hasFilters ? ' •' : ''}
+          {lang === 'hi' ? 'फ़िल्टर' : 'Filters'}{hasFilters ? ' •' : ''}
         </button>
       </div>
 
+      {/* Everyday Rights / Situation Topics */}
+      <div style={{ marginTop: '14px' }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--mute)', marginBottom: '6px' }}>
+          {ui.everydayTopicsLabel}
+        </div>
+        <div className="chips" role="group" aria-label={ui.everydayTopicsLabel}>
+          {EVERYDAY_TOPICS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`chip ${selectedTopic === t.id ? 'on' : ''}`}
+              onClick={() => {
+                setSelectedTopic(selectedTopic === t.id ? '' : t.id);
+                setVisibleCount(6);
+              }}
+            >
+              {lang === 'hi' ? t.labelHi : t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Category chips */}
-      <div className="chips" role="group" aria-label="Categories">
-        {CATEGORIES.map((cat: string) => (
-          <button
-            key={cat}
-            type="button"
-            className={`chip ${selectedCat === cat ? 'on' : ''}`}
-            onClick={() => {
-              setSelectedCat(selectedCat === cat ? '' : cat);
-              setVisibleCount(6);
-            }}
-          >
-            {cat}
-          </button>
-        ))}
+      <div style={{ marginTop: '8px' }}>
+        <div className="chips" role="group" aria-label="Categories">
+          {CATEGORIES.map((cat: string) => (
+            <button
+              key={cat}
+              type="button"
+              className={`chip ${selectedCat === cat ? 'on' : ''}`}
+              onClick={() => {
+                setSelectedCat(selectedCat === cat ? '' : cat);
+                setVisibleCount(6);
+              }}
+            >
+              {translateCategory(cat, lang)}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Result count & clear */}

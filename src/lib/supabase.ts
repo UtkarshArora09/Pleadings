@@ -194,6 +194,15 @@ export function hydrateCase(row: any): CaseRecord {
     w: whatHappened,
     r: decision,
     i: impact,
+    what_this_means:
+      parsedData.what_this_means && typeof parsedData.what_this_means === 'object'
+        ? {
+            facts: typeof parsedData.what_this_means.facts === 'string' ? parsedData.what_this_means.facts : '',
+            question: typeof parsedData.what_this_means.question === 'string' ? parsedData.what_this_means.question : '',
+            decision: typeof parsedData.what_this_means.decision === 'string' ? parsedData.what_this_means.decision : '',
+            dailyLife: typeof parsedData.what_this_means.dailyLife === 'string' ? parsedData.what_this_means.dailyLife : '',
+          }
+        : undefined,
     src: parsedData.src || parsedData.sourceUrl || parsedData.judgmentUrl || '',
     img: parsedData.img || parsedData.coverUrl || parsedData.heroImage || row.banner_image || '',
     img2: parsedData.img2 || parsedData.secondaryImage || '',

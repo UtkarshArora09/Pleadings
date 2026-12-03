@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import type { CaseRecord } from '../../../lib/types.ts';
 import { estimateReadTime } from '../../../lib/readTime.ts';
 import { buildCaseShareCopy } from '../../../lib/shareCard.ts';
+import { buildWhatThisMeans } from '../../../lib/whatThisMeans.ts';
+import { useLanguage } from '../../../components/LanguageContext';
+import { UI_COPY } from '../../../lib/hindiDictionary';
+import LanguageToggle from '../../../components/LanguageToggle';
 import { showToast } from '../../../components/Toast.tsx';
 
 interface CaseReaderClientProps {
@@ -13,6 +17,8 @@ interface CaseReaderClientProps {
 
 export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) {
   const router = useRouter();
+  const { lang } = useLanguage();
+  const ui = UI_COPY[lang];
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [shareUrl, setShareUrl] = useState(`/case/${encodeURIComponent(caseRecord.s)}`);
 
@@ -35,7 +41,8 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
   }, [caseRecord.s]);
 
   const readTime = estimateReadTime(caseRecord);
-  const shareCopy = buildCaseShareCopy(caseRecord, readTime);
+  const breakdown = buildWhatThisMeans(caseRecord);
+  const shareCopy = buildCaseShareCopy(caseRecord, readTime, breakdown.dailyLife);
 
   function handleToggleBookmark() {
     try {
@@ -68,7 +75,7 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
     if (navigator.share) {
       navigator
         .share({
-          title: shareCopy.title,
+          title: shareCopy.ogTitle,
           text: shareCopy.text,
           url,
         })
@@ -86,6 +93,7 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
   }
 
   const waUrl = `https://wa.me/?text=${encodeURIComponent(shareCopy.formatWithUrl(shareUrl))}`;
+  const shareCardUrl = `/case/${encodeURIComponent(caseRecord.s)}/opengraph-image`;
 
   return (
     <div className="ch">
@@ -100,10 +108,26 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
           }
         }}
       >
-        ‹ Back
+        {ui.back}
       </button>
 
-      <div style={{ display: 'flex' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <LanguageToggle compact />
+
+        <a
+          className="ib"
+          href={shareCardUrl}
+          download={`${caseRecord.s}-pleadings-card.png`}
+          aria-label="Download Share Card"
+          title="Download Share Card"
+        >
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <circle cx="8.5" cy="9.5" r="1.5" />
+            <path d="M21 16l-5-5-4 4-3-3-6 6" />
+          </svg>
+        </a>
+
         <button
           type="button"
           className={`ib ${isBookmarked ? 'on' : ''}`}
@@ -121,6 +145,7 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Share on WhatsApp"
+          title="Share on WhatsApp"
           href={waUrl}
         >
           <svg viewBox="0 0 24 24">
@@ -134,6 +159,7 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
           className="ib"
           onClick={handleShare}
           aria-label="Share"
+          title="Share brief & link"
         >
           <svg viewBox="0 0 24 24">
             <path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6" />
