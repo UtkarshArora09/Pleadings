@@ -93,7 +93,6 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
   }
 
   const waUrl = `https://wa.me/?text=${encodeURIComponent(shareCopy.formatWithUrl(shareUrl))}`;
-  const shareCardUrl = `/case/${encodeURIComponent(caseRecord.s)}/opengraph-image`;
 
   return (
     <div className="ch">
@@ -113,20 +112,6 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
         <LanguageToggle compact />
-
-        <a
-          className="ib"
-          href={shareCardUrl}
-          download={`${caseRecord.s}-pleadings-card.png`}
-          aria-label="Download Share Card"
-          title="Download Share Card"
-        >
-          <svg viewBox="0 0 24 24">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <circle cx="8.5" cy="9.5" r="1.5" />
-            <path d="M21 16l-5-5-4 4-3-3-6 6" />
-          </svg>
-        </a>
 
         <button
           type="button"

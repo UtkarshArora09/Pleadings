@@ -2,7 +2,6 @@ import React from 'react';
 import { caseStore } from '../lib/caseStore.ts';
 import FeaturedCaseCarousel from '../components/FeaturedCaseCarousel.tsx';
 import SituationsSection from '../components/SituationsSection.tsx';
-import HomeSampleSection from '../components/HomeSampleSection.tsx';
 import HomeLowerSections from '../components/HomeLowerSections.tsx';
 import HomeClient from './HomeClient.tsx';
 
@@ -23,9 +22,6 @@ export default async function HomePage() {
 
       {/* Auto-rotating Smooth Featured Case */}
       <FeaturedCaseCarousel cases={cases} />
-
-      {/* Sample of "What this means for you" Fixed 4-Part Format */}
-      <HomeSampleSection cases={cases} />
 
       {/* Latest Cases, Categories & About Pleadings */}
       <HomeLowerSections latest={latest} />

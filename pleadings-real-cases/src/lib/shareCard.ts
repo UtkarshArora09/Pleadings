@@ -89,25 +89,23 @@ export function buildCaseShareCopy(
   if (verdict) metaParts.push(verdict);
   const metaLine = metaParts.join(' · ');
 
+  const aboutPleadings =
+    'Pleadings turns real Indian court judgments into clear, plain-language stories you can read in minutes. Understand what the court said and what it means for you.';
+
   const lines = [
     `⚖️ ${headline}`,
-    metaLine,
     '',
-    brief,
+    aboutPleadings,
+    '',
+    '👉 Read full case:',
   ];
-
-  if (meaningLine && meaningLine !== brief) {
-    lines.push('', `💡 What it means for you: ${meaningLine}`);
-  }
-
-  lines.push('', '👉 Click to read full case:');
 
   const text = lines.join('\n');
 
   const ogDescription = [
     brief,
     meaningLine ? `What it means for you: ${meaningLine}` : verdict ? `Ruling: ${verdict}.` : '',
-    `Read in ${readTime} min — tap for full case.`,
+    `Read in ${readTime} min on Pleadings — tap to read the full case.`,
   ]
     .filter(Boolean)
     .join(' ');
