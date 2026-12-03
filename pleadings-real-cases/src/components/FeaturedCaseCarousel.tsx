@@ -92,27 +92,6 @@ function FeaturedSlide({
           transition: 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
-        {/* Background cover photo with smooth fade */}
-        {active.img && (
-          <div
-            style={{
-              position: 'absolute',
-              right: 0,
-              top: 0,
-              bottom: 0,
-              width: '48%',
-              opacity: phase === 'fading' ? 0 : 0.24,
-              backgroundImage: `url(${active.img})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              pointerEvents: 'none',
-              maskImage: 'linear-gradient(to right, transparent, black)',
-              WebkitMaskImage: 'linear-gradient(to right, transparent, black)',
-              transition: 'opacity 0.55s ease',
-            }}
-          />
-        )}
-
         <div
           style={{
             opacity: phase === 'fading' ? 0 : 1,
