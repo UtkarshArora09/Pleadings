@@ -24,6 +24,7 @@ export async function POST(
 
     revalidatePath('/');
     revalidatePath('/explore');
+    revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
     revalidatePath(`/case/${slug}`);

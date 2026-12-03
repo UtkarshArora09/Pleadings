@@ -141,6 +141,7 @@ export const CaseStore = {
       views: typeof record.views === 'number' ? record.views : 0,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      published_at: record.status === 'published' ? new Date().toISOString() : undefined,
     };
 
     if (isSupabaseConfigured()) {
@@ -157,10 +158,18 @@ export const CaseStore = {
     const existing = await this.getBySlug(slug);
     if (!existing) return null;
 
+    const nextStatus = updates.status ?? existing.status;
+    const becamePublished = nextStatus === 'published' && existing.status !== 'published';
+    const resolvedPublishedAt =
+      updates.published_at ||
+      existing.published_at ||
+      (becamePublished ? new Date().toISOString() : undefined);
+
     const updated: CaseRecord = {
       ...existing,
       ...updates,
       s: existing.s, // slug remains stable
+      published_at: resolvedPublishedAt,
       reviewed_by: 'Pleadings Legal Team',
       updated_at: new Date().toISOString(),
     };
@@ -180,9 +189,16 @@ export const CaseStore = {
   },
 
   async publish(slug: string, _reviewedBy = 'Pleadings Legal Team'): Promise<CaseRecord | null> {
+    const existing = await this.getBySlug(slug);
+    const nowIso = new Date().toISOString();
+    const publishedAt =
+      existing?.published_at ||
+      (existing && existing.status !== 'published' ? nowIso : existing?.created_at || nowIso);
+
     return this.update(slug, {
       status: 'published',
       reviewed_by: 'Pleadings Legal Team',
+      published_at: publishedAt,
     });
   },
 

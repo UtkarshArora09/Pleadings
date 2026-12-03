@@ -16,6 +16,7 @@ export default function Footer() {
         <img src="/logo.png" alt="Pleadings" style={{ height: '22px', width: 'auto', display: 'block' }} />
         <div className="fl">
           <Link href="/explore">{ui.exploreCases}</Link>
+          <Link href="/latest">{ui.navLatest}</Link>
           <Link href="/contribute">{ui.navContribute}</Link>
           <Link href="/about">{ui.aboutTitle}</Link>
           <Link href="/saved">{ui.navSaved}</Link>

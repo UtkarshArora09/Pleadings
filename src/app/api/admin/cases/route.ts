@@ -46,6 +46,7 @@ export async function POST(request: NextRequest) {
     const saved = await caseStore.saveCase(newRecord);
     revalidatePath('/');
     revalidatePath('/explore');
+    revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
     if (saved?.s) {

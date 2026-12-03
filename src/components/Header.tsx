@@ -49,6 +49,9 @@ export default function Header({ onOpenSearch }: HeaderProps) {
           <Link href="/explore" className={pathname.startsWith('/explore') ? 'on' : ''}>
             {ui.navExplore}
           </Link>
+          <Link href="/latest" className={pathname.startsWith('/latest') ? 'on' : ''}>
+            {ui.navLatest}
+          </Link>
           <Link href="/saved" className={pathname.startsWith('/saved') ? 'on' : ''}>
             {ui.navSaved}
           </Link>

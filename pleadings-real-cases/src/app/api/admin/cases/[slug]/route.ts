@@ -36,6 +36,7 @@ export async function PUT(
 
     revalidatePath('/');
     revalidatePath('/explore');
+    revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
     revalidatePath(`/case/${slug}`);
@@ -58,6 +59,7 @@ export async function DELETE(
     const success = await caseStore.deleteCase(slug);
     revalidatePath('/');
     revalidatePath('/explore');
+    revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
     revalidatePath(`/case/${slug}`);

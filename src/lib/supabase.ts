@@ -221,6 +221,7 @@ export function hydrateCase(row: any): CaseRecord {
     report: parsedData.report || null,
     created_at: row.created_at || parsedData.created_at,
     updated_at: row.updated_at || parsedData.updated_at,
+    published_at: parsedData.published_at || row.created_at || parsedData.created_at,
   };
 }
 

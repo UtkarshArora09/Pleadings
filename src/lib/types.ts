@@ -63,6 +63,7 @@ export interface CaseRecord {
   report?: VerificationReport | null;
   created_at?: string;
   updated_at?: string;
+  published_at?: string;
 }
 
 export interface VerificationIssue {
