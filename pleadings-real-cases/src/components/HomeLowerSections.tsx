@@ -2,36 +2,17 @@
 
 import React from 'react';
 import Link from 'next/link';
-import type { CaseRecord } from '../lib/types';
 import { SITUATION_QUESTIONS } from '../lib/situations';
-import CaseCard from './CaseCard';
 import { useLanguage } from './LanguageContext';
 import { UI_COPY } from '../lib/hindiDictionary';
 
-interface HomeLowerSectionsProps {
-  latest: CaseRecord[];
-}
-
-export default function HomeLowerSections({ latest }: HomeLowerSectionsProps) {
+export default function HomeLowerSections() {
   const { lang } = useLanguage();
   const ui = UI_COPY[lang];
 
   return (
     <>
-      {/* Latest Case Stories */}
-      <section className="s">
-        <div className="sh">
-          <h2>{ui.latestCases}</h2>
-          <Link href="/explore">{ui.allCases}</Link>
-        </div>
-        <div className="list g">
-          {latest.map((c) => (
-            <CaseCard key={c.s} caseRecord={c} />
-          ))}
-        </div>
-      </section>
-
-      {/* Common Real-Life Legal Questions (moved where categories previously sat) */}
+      {/* Common Real-Life Legal Questions */}
       <section className="s" aria-label={lang === 'hi' ? 'सामान्य कानूनी सवाल' : 'Common legal questions'}>
         <div className="sh">
           <h2>{lang === 'hi' ? 'अक्सर पूछे जाने वाले कानूनी सवाल' : 'Common legal questions'}</h2>
