@@ -80,12 +80,6 @@ export default function CaseArticleClient({
             <p className="intro">{translated.sum}</p>
           </div>
 
-          {/* What This Means For You (Fixed 4-Part Format: Facts, Question, Decision, What it means in daily life) */}
-          <WhatThisMeansBox
-            caseRecord={{ ...caseRecord, t: translated.t }}
-            breakdown={translated.breakdown}
-          />
-
           {/* 01 Dispute */}
           <div className="qs">
             <span className="n">{ui.disputeNum}</span>
@@ -155,6 +149,12 @@ export default function CaseArticleClient({
               <dd>Pleadings Legal Team</dd>
             </dl>
           </div>
+
+          {/* What This Means For You (Fixed 4-Part Format: Facts, Question, Decision, What it means in daily life) */}
+          <WhatThisMeansBox
+            caseRecord={{ ...caseRecord, t: translated.t }}
+            breakdown={translated.breakdown}
+          />
 
           {/* Deeper Dive Sections */}
           {translated.x && translated.x.length > 0 && (
