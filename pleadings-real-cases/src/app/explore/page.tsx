@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: 'Explore Indian Court Cases — Pleadings',
   description: 'Browse landmark Supreme Court and High Court judgments by legal area, court, year, or keyword.',
   alternates: {
-    canonical: 'https://pleadings.in/explore',
+    canonical: 'https://www.pleadings.in/explore',
   },
 };
 

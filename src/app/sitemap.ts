@@ -1,17 +1,9 @@
 import type { MetadataRoute } from 'next';
 import { caseStore } from '../lib/caseStore';
-import { CATEGORIES } from '../lib/types';
+import { resolveSiteUrl } from '../lib/siteUrl';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-function getSiteUrl(): string {
-  const configured = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || '').trim();
-  if (configured && /^https?:\/\//i.test(configured)) {
-    return configured.replace(/\/+$/, '');
-  }
-  return 'https://pleadings.in';
-}
 
 function resolveValidImageUrl(img: string | undefined, baseUrl: string): string | null {
   if (!img || typeof img !== 'string') return null;
@@ -23,12 +15,12 @@ function resolveValidImageUrl(img: string | undefined, baseUrl: string): string 
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getSiteUrl();
+  const baseUrl = await resolveSiteUrl();
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
-      url: baseUrl,
+      url: `${baseUrl}/`,
       lastModified: now,
       changeFrequency: 'daily',
       priority: 1.0,
@@ -57,20 +49,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly',
       priority: 0.7,
     },
-    {
-      url: `${baseUrl}/saved`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.4,
-    },
   ];
-
-  const categoryRoutes: MetadataRoute.Sitemap = CATEGORIES.map((cat) => ({
-    url: `${baseUrl}/explore?cat=${encodeURIComponent(cat)}`,
-    lastModified: now,
-    changeFrequency: 'daily',
-    priority: 0.8,
-  }));
 
   let publishedCases: Awaited<ReturnType<typeof caseStore.getPublishedCases>> = [];
   try {
@@ -79,27 +58,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn('Sitemap case fetch warning:', err);
   }
 
-  const seenUrls = new Set<string>([
-    ...staticRoutes.map((r) => r.url),
-    ...categoryRoutes.map((r) => r.url),
-  ]);
-
+  const seenUrls = new Set<string>(staticRoutes.map((r) => r.url));
   const caseRoutes: MetadataRoute.Sitemap = [];
+
   for (const c of publishedCases) {
     if (!c || !c.s) continue;
-    const url = `${baseUrl}/case/${encodeURIComponent(c.s.trim())}`;
+    const slug = encodeURIComponent(c.s.trim());
+    const url = `${baseUrl}/case/${slug}`;
     if (seenUrls.has(url)) continue;
     seenUrls.add(url);
 
     const lastModified = c.updated_at
       ? new Date(c.updated_at)
+      : c.published_at
+      ? new Date(c.published_at)
       : c.created_at
       ? new Date(c.created_at)
       : now;
 
     const coverUrl = resolveValidImageUrl(c.img, baseUrl);
     const secondUrl = resolveValidImageUrl(c.img2, baseUrl);
-    const images = [coverUrl, secondUrl].filter((u): u is string => Boolean(u));
+    const ogCardUrl = `${baseUrl}/case/${slug}/opengraph-image`;
+    const images = Array.from(
+      new Set([coverUrl, secondUrl, ogCardUrl].filter((u): u is string => Boolean(u)))
+    );
 
     caseRoutes.push({
       url,
@@ -110,5 +92,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  return [...staticRoutes, ...caseRoutes, ...categoryRoutes];
+  return [...staticRoutes, ...caseRoutes];
 }

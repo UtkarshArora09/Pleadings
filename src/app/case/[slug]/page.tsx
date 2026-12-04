@@ -1,10 +1,10 @@
 import React from 'react';
-import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { caseStore } from '../../../lib/caseStore.ts';
 import { estimateReadTime } from '../../../lib/readTime.ts';
-import { buildCaseShareCopy } from '../../../lib/shareCard.ts';
+import { buildCaseShareCopy, buildSeoCaseDescription } from '../../../lib/shareCard.ts';
 import { buildWhatThisMeans } from '../../../lib/whatThisMeans.ts';
+import { resolveSiteUrl } from '../../../lib/siteUrl.ts';
 import CaseArticleClient from '../../../components/CaseArticleClient.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -12,31 +12,6 @@ export const revalidate = 0;
 
 interface CasePageProps {
   params: Promise<{ slug: string }>;
-}
-
-async function resolveBaseUrl(): Promise<string> {
-  const configured = (
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.SITE_URL ||
-    process.env.URL ||
-    ''
-  ).trim();
-  if (configured && /^https?:\/\//i.test(configured)) {
-    return configured.replace(/\/+$/, '');
-  }
-
-  try {
-    const hdrs = await headers();
-    const host = (hdrs.get('x-forwarded-host') || hdrs.get('host') || '').trim();
-    if (host) {
-      const proto =
-        (hdrs.get('x-forwarded-proto') || '').split(',')[0].trim() ||
-        (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
-      return `${proto}://${host}`;
-    }
-  } catch {}
-
-  return 'https://pleadings.in';
 }
 
 export async function generateMetadata({ params }: CasePageProps) {
@@ -49,26 +24,30 @@ export async function generateMetadata({ params }: CasePageProps) {
     };
   }
 
-  const baseUrl = await resolveBaseUrl();
+  const baseUrl = await resolveSiteUrl();
   const encodedSlug = encodeURIComponent(c.s);
   const canonicalUrl = `${baseUrl}/case/${encodedSlug}`;
   const ogImageUrl = `${baseUrl}/case/${encodedSlug}/opengraph-image`;
   const readTime = estimateReadTime(c);
   const breakdown = buildWhatThisMeans(c);
   const shareCopy = buildCaseShareCopy(c, readTime, breakdown.dailyLife);
+  const seoDescription = buildSeoCaseDescription(c, breakdown.dailyLife);
   const baseKeywords = c.k ? c.k.split(',').map((s) => s.trim()).filter(Boolean) : [];
   const seoKeywords = Array.from(
     new Set([
       ...baseKeywords,
-      `${c.t} explained in simple words`,
+      c.t,
+      `${c.t} case explained in simple words`,
+      `${c.t} summary`,
       `${c.c} landmark case India`,
+      c.n || '',
       'Indian court judgment summary',
-    ])
+    ].filter(Boolean))
   );
 
   return {
     title: shareCopy.seoTitle,
-    description: shareCopy.ogDescription,
+    description: seoDescription,
     keywords: seoKeywords,
     alternates: {
       canonical: canonicalUrl,
@@ -120,7 +99,8 @@ export default async function CasePage({ params }: CasePageProps) {
   const readTime = estimateReadTime(c);
   const breakdown = buildWhatThisMeans(c);
   const shareCopy = buildCaseShareCopy(c, readTime, breakdown.dailyLife);
-  const baseUrl = await resolveBaseUrl();
+  const seoDescription = buildSeoCaseDescription(c, breakdown.dailyLife);
+  const baseUrl = await resolveSiteUrl();
   const canonicalUrl = `${baseUrl}/case/${encodeURIComponent(c.s)}`;
 
   const rawSrc = (c.src || '').trim();
@@ -132,25 +112,71 @@ export default async function CasePage({ params }: CasePageProps) {
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: shareCopy.seoTitle,
-    alternativeHeadline: c.t,
-    description: shareCopy.ogDescription,
-    about: breakdown.question,
-    articleSection: c.c,
-    datePublished: c.created_at || `${c.y}-01-01`,
-    dateModified: c.updated_at || c.created_at || `${c.y}-01-01`,
-    url: canonicalUrl,
-    image: `${baseUrl}/case/${encodeURIComponent(c.s)}/opengraph-image`,
-    author: {
-      '@type': 'Organization',
-      name: 'Pleadings Legal Team',
-    },
-    publisher: {
-      '@type': 'Organization',
-      name: 'Pleadings',
-      url: baseUrl,
-    },
+    '@graph': [
+      {
+        '@type': 'Article',
+        headline: shareCopy.seoTitle,
+        alternativeHeadline: c.t,
+        description: seoDescription,
+        about: [breakdown.question, c.l || c.c].filter(Boolean),
+        articleSection: c.c,
+        datePublished: c.created_at || `${c.y}-01-01`,
+        dateModified: c.updated_at || c.created_at || `${c.y}-01-01`,
+        mainEntityOfPage: canonicalUrl,
+        url: canonicalUrl,
+        image: `${baseUrl}/case/${encodeURIComponent(c.s)}/opengraph-image`,
+        author: {
+          '@type': 'Organization',
+          name: 'Pleadings Legal Team',
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: 'Pleadings',
+          url: baseUrl,
+          logo: {
+            '@type': 'ImageObject',
+            url: `${baseUrl}/icon-192.png?v=3`,
+          },
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+          { '@type': 'ListItem', position: 2, name: 'Explore', item: `${baseUrl}/explore` },
+          { '@type': 'ListItem', position: 3, name: c.t, item: canonicalUrl },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: `What happened in ${c.t}?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: breakdown.facts || c.w || c.sum,
+            },
+          },
+          {
+            '@type': 'Question',
+            name: `What did the court decide in ${c.t}?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: breakdown.decision || c.r,
+            },
+          },
+          {
+            '@type': 'Question',
+            name: `What does ${c.t} mean in daily life?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: breakdown.dailyLife || c.i,
+            },
+          },
+        ],
+      },
+    ],
   };
 
   return (

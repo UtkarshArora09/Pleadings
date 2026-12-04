@@ -5,6 +5,7 @@ import { caseStore } from '../../../lib/caseStore.ts';
 import { estimateReadTime } from '../../../lib/readTime.ts';
 import { trimAtBoundary } from '../../../lib/shareCard.ts';
 import { buildWhatThisMeans } from '../../../lib/whatThisMeans.ts';
+import { getStaticSiteUrl } from '../../../lib/siteUrl.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,13 +38,8 @@ async function getLogoDataUri(): Promise<string | null> {
 }
 
 function resolveDisplayDomain(): string {
-  const configured = (
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.SITE_URL ||
-    process.env.URL ||
-    'https://pleadings.in'
-  ).trim();
-  return configured.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || 'pleadings.in';
+  const configured = getStaticSiteUrl();
+  return configured.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || 'www.pleadings.in';
 }
 
 export default async function Image({

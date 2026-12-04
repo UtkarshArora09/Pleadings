@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description:
     'Freshly uploaded Indian court judgments from the last 24 hours, explained in simple plain language.',
   alternates: {
-    canonical: 'https://pleadings.in/latest',
+    canonical: 'https://www.pleadings.in/latest',
   },
 };
 

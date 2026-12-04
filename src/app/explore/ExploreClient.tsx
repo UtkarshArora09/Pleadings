@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { CaseRecord } from '../../lib/types.ts';
 import { CATEGORIES } from '../../lib/types.ts';
@@ -58,6 +59,10 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
   }, [cases, query, selectedCat, selectedTopic, selectedYear, sortBy]);
 
   const paged = filtered.slice(0, visibleCount);
+  const directoryCases = useMemo(
+    () => [...cases].sort((a, b) => a.t.localeCompare(b.t)),
+    [cases]
+  );
 
   function handleClear() {
     setQuery('');
@@ -149,15 +154,14 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
         </div>
       </div>
 
-      {/* Result count & clear */}
-      <div className="rc">
-        <span>{filtered.length} cases</span>
-        {hasFilters && (
+      {/* Clear filters */}
+      {hasFilters && (
+        <div className="rc" style={{ justifyContent: 'flex-end' }}>
           <button type="button" onClick={handleClear} style={{ textDecoration: 'underline' }}>
-            Clear filters
+            {lang === 'hi' ? 'फ़िल्टर हटाएँ' : 'Clear filters'}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Case list or empty */}
       {filtered.length > 0 ? (
@@ -188,6 +192,49 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
           </button>
         </div>
       )}
+
+      {/* Complete A-Z Landmark Cases Index (Direct internal links for readers & search crawlers) */}
+      <nav
+        aria-label="Complete landmark cases directory"
+        style={{
+          marginTop: '36px',
+          paddingTop: '24px',
+          borderTop: '1px solid var(--line)',
+        }}
+      >
+        <div className="sh" style={{ marginBottom: '12px' }}>
+          <h2 style={{ fontSize: '20px' }}>
+            {lang === 'hi' ? 'सभी प्रमुख मामलों की सूची (A–Z)' : `Complete case directory (${directoryCases.length})`}
+          </h2>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+            gap: '8px 20px',
+            fontSize: '13.5px',
+            lineHeight: 1.45,
+          }}
+        >
+          {directoryCases.map((item) => (
+            <Link
+              key={item.s}
+              href={`/case/${item.s}`}
+              style={{
+                color: 'var(--ink)',
+                padding: '4px 0',
+                borderBottom: '1px dashed var(--line)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: '8px',
+              }}
+            >
+              <span>{item.t}</span>
+              <span style={{ color: 'var(--mute)', flexShrink: 0 }}>{item.y}</span>
+            </Link>
+          ))}
+        </div>
+      </nav>
 
       {/* Filter Bottom Sheet Modal */}
       <div
@@ -258,6 +305,50 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
           </div>
         </div>
       </div>
+
+      {/* Complete Crawlable Directory of Published Landmark Cases for SEO & Quick Jump */}
+      {cases.length > 0 && (
+        <nav
+          aria-label="All Landmark Cases Index"
+          style={{
+            marginTop: '42px',
+            paddingTop: '24px',
+            borderTop: '1px solid var(--line)',
+          }}
+        >
+          <div className="kick" style={{ marginBottom: '6px' }}>
+            {lang === 'hi' ? 'संपूर्ण केस सूची' : 'Complete Case Directory'}
+          </div>
+          <h2 style={{ fontSize: '22px', margin: '0 0 14px 0' }}>
+            {lang === 'hi' ? 'सभी प्रमुख भारतीय मामले' : 'All Indian Court Cases Explained'}
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gap: '8px 20px',
+              fontSize: '13.5px',
+            }}
+          >
+            {[...cases]
+              .sort((a, b) => a.t.localeCompare(b.t))
+              .map((c) => (
+                <Link
+                  key={c.s}
+                  href={`/case/${c.s}`}
+                  style={{
+                    color: '#33332f',
+                    padding: '4px 0',
+                    borderBottom: '1px dashed var(--line)',
+                    textDecoration: 'none',
+                  }}
+                >
+                  {c.t} ({c.y})
+                </Link>
+              ))}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

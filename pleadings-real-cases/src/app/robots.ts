@@ -1,21 +1,30 @@
 import type { MetadataRoute } from 'next';
+import { resolveSiteUrl } from '../lib/siteUrl';
 
-function getSiteUrl(): string {
-  const configured = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || '').trim();
-  if (configured && /^https?:\/\//i.test(configured)) {
-    return configured.replace(/\/+$/, '');
-  }
-  return 'https://pleadings.in';
-}
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
-export default function robots(): MetadataRoute.Robots {
-  const baseUrl = getSiteUrl();
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const baseUrl = await resolveSiteUrl();
 
   return {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/explore', '/case/', '/contribute', '/about'],
+        allow: [
+          '/',
+          '/explore',
+          '/latest',
+          '/case/',
+          '/contribute',
+          '/about',
+          '/favicon.ico',
+          '/favicon-48.png',
+          '/favicon-96.png',
+          '/icon-192.png',
+          '/icon.svg',
+          '/sitemap.xml',
+        ],
         disallow: ['/admin', '/admin/', '/api/'],
       },
     ],

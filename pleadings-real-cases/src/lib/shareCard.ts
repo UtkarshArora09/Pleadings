@@ -37,8 +37,9 @@ export function buildShareTitle(c: Pick<CaseRecord, 't' | 'y'>): string {
 }
 
 /**
- * Generates an SEO-friendly page `<title>` such as:
- * "Maneka Gandhi case explained in simple words (1978) — Pleadings"
+ * Generates an SEO-friendly page `<title>` containing both the colloquial
+ * "case explained in simple words" query and the formal party-vs-party case title:
+ * e.g. "Maneka Gandhi case explained in simple words (Maneka Gandhi v. Union of India, 1978) — Pleadings"
  */
 export function buildSeoCaseTitle(c: Pick<CaseRecord, 't' | 'y'>): string {
   const full = cleanText(c.t);
@@ -47,18 +48,33 @@ export function buildSeoCaseTitle(c: Pick<CaseRecord, 't' | 'y'>): string {
 
   if (vsMatch) {
     const petitioner = vsMatch[1].trim();
-    const genericLead = /^(state(\s+of)?|union\s+of\s+india|directorate|commissioner|municipal|registrar|public\s+prosecutor|the\s+state|govt\.?|government)\b/i;
+    const genericLead = /^(state(\s+of)?|union\s+of\s+india|directorate|commissioner|municipal|registrar|public\s+prosecutor|the\s+state|govt\.?|government|secretary|central\s+public)\b/i;
     if (!genericLead.test(petitioner) && petitioner.length >= 4 && petitioner.length <= 42) {
       shortCaseName = petitioner.replace(/\(Retd\.?\)/i, '').replace(/\s+/g, ' ').trim();
     }
   }
 
-  const hasSimplePhrase = /explained in simple words/i.test(shortCaseName);
-  const seoCore = hasSimplePhrase
-    ? shortCaseName
-    : `${shortCaseName} case explained in simple words`;
+  if (shortCaseName !== full) {
+    const metaSuffix = c.y ? `${full}, ${c.y}` : full;
+    return `${shortCaseName} case explained in simple words (${metaSuffix}) — Pleadings`;
+  }
 
-  return c.y ? `${seoCore} (${c.y}) — Pleadings` : `${seoCore} — Pleadings`;
+  return `${full} — Case Explained in Simple Words${c.y ? ` (${c.y})` : ''} | Pleadings`;
+}
+
+export function buildSeoCaseDescription(
+  c: Pick<CaseRecord, 't' | 'y' | 'o' | 'l' | 'sum'>,
+  dailyTakeaway?: string,
+): string {
+  const title = buildShareTitle(c);
+  const parts = [
+    `${title} explained in simple words:`,
+    cleanText(c.o) || cleanText(c.sum),
+    cleanText(c.l) && cleanText(c.l) !== 'Not stated in the judgment' ? `Law: ${cleanText(c.l)}.` : '',
+    cleanText(dailyTakeaway) || 'Facts, decision & what it means for you on Pleadings.',
+  ].filter(Boolean);
+
+  return trimAtBoundary(parts.join(' '), 160);
 }
 
 export interface CaseShareCopy {
