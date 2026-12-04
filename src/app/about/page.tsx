@@ -1,8 +1,9 @@
 import React from 'react';
 
 export const metadata = {
-  title: 'About Pleadings — Indian law, made clear.',
-  description: 'We turn real court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
+  title: 'About Take by Pleadings — Indian law, made clear.',
+  description:
+    'Take by Pleadings (pleadings.in) turns real Indian court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
   alternates: {
     canonical: 'https://www.pleadings.in/about',
   },
@@ -11,7 +12,7 @@ export const metadata = {
 export default function AboutPage() {
   return (
     <div className="wrap pg">
-      <div className="kick">About Pleadings</div>
+      <div className="kick">About Take by Pleadings</div>
       <h1>Indian law, made clear.</h1>
       <p className="lead">
         The law shapes ordinary life. Yet most people never get to read it in words they can follow.
@@ -22,7 +23,7 @@ export default function AboutPage() {
           Judgments run to hundreds of pages. Headlines run to two lines. The truth sits somewhere between, and that is where we work.
         </p>
         <p>
-          We read the judgment, keep to what the court actually said, and explain it simply. Every explanation links to the original, so you never have to take our word for it.
+          <strong>Take by Pleadings</strong> (an initiative by <strong>Pleadings</strong>) reads the full judgment, keeps to what the court actually said, and explains it simply. Every explanation links to the original, so you never have to take our word for it.
         </p>
         <p>
           Today, that means clear case explanations. Next, it means simple tools that help people understand and handle legal problems.
@@ -35,7 +36,7 @@ export default function AboutPage() {
         <p>• <strong>Explanation, not advice.</strong> We help you understand. For your own situation, speak to a lawyer.</p>
 
         <div className="note">
-          Have feedback on a case, or a landmark judgment you want covered? Contact the Pleadings Legal Team or contribute a case.
+          Have feedback on a case, or a landmark judgment you want covered? Contact the Take by Pleadings Legal Team or contribute a case.
         </div>
       </div>
     </div>

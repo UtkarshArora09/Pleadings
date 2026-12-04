@@ -7,36 +7,47 @@ const siteUrl = getStaticSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: 'Pleadings',
+  applicationName: 'Take by Pleadings',
   title: {
-    default: 'Pleadings — Indian law, made clear.',
+    default: 'Take by Pleadings — Indian law, made clear.',
     template: '%s',
   },
   description:
-    'Pleadings turns real Indian Supreme Court and High Court judgments into clear, simple explanations in minutes.',
+    'Take by Pleadings (by parent company Pleadings, pleadings.in) turns real Indian Supreme Court and High Court judgments into clear, simple explanations in minutes.',
+  keywords: [
+    'Take by Pleadings',
+    'Take',
+    'Pleadings',
+    'pleadings.in',
+    'Take by Pleadings India',
+    'Pleadings India',
+    'Indian court judgments explained',
+    'Supreme Court of India landmark judgments',
+    'Indian law made clear',
+  ],
   manifest: '/manifest.webmanifest',
   openGraph: {
     type: 'website',
     locale: 'en_IN',
     url: siteUrl,
-    siteName: 'Pleadings',
-    title: 'Pleadings — Indian law, made clear.',
+    siteName: 'Take by Pleadings',
+    title: 'Take by Pleadings — Indian law, made clear.',
     description:
-      'Pleadings turns real Indian Supreme Court and High Court judgments into clear, simple explanations in minutes.',
+      'Take by Pleadings (by Pleadings, pleadings.in) turns real Indian Supreme Court and High Court judgments into clear, simple explanations in minutes.',
     images: [
       {
         url: `${siteUrl}/icon-512.png?v=3`,
         width: 512,
         height: 512,
-        alt: 'Pleadings',
+        alt: 'Take by Pleadings',
       },
     ],
   },
   twitter: {
     card: 'summary',
-    title: 'Pleadings — Indian law, made clear.',
+    title: 'Take by Pleadings — Indian law, made clear.',
     description:
-      'Pleadings turns real Indian Supreme Court and High Court judgments into clear, simple explanations in minutes.',
+      'Take by Pleadings (by Pleadings, pleadings.in) turns real Indian Supreme Court and High Court judgments into clear, simple explanations in minutes.',
   },
   robots: {
     index: true,
@@ -72,9 +83,29 @@ export default function RootLayout({
     '@graph': [
       {
         '@type': 'Organization',
+        '@id': `${siteUrl}/#parent-organization`,
         name: 'Pleadings',
         alternateName: ['Pleadings India', 'pleadings.in'],
         url: siteUrl,
+        subOrganization: {
+          '@id': `${siteUrl}/#organization`,
+        },
+        logo: {
+          '@type': 'ImageObject',
+          url: `${siteUrl}/icon-192.png?v=3`,
+          width: 192,
+          height: 192,
+        },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${siteUrl}/#organization`,
+        name: 'Take by Pleadings',
+        alternateName: ['Take', 'Take by Pleadings India', 'take by pleadings'],
+        url: siteUrl,
+        parentOrganization: {
+          '@id': `${siteUrl}/#parent-organization`,
+        },
         logo: {
           '@type': 'ImageObject',
           url: `${siteUrl}/icon-192.png?v=3`,
@@ -84,9 +115,13 @@ export default function RootLayout({
       },
       {
         '@type': 'WebSite',
-        name: 'Pleadings',
-        alternateName: 'pleadings.in',
+        '@id': `${siteUrl}/#website`,
+        name: 'Take by Pleadings',
+        alternateName: ['Take', 'Pleadings', 'pleadings.in', 'take by pleadings'],
         url: siteUrl,
+        publisher: {
+          '@id': `${siteUrl}/#organization`,
+        },
         potentialAction: {
           '@type': 'SearchAction',
           target: `${siteUrl}/explore?q={search_term_string}`,

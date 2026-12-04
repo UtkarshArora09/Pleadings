@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: CasePageProps) {
   const c = await caseStore.getCaseBySlug(slug);
   if (!c) {
     return {
-      title: 'Case Not Found — Pleadings',
+      title: 'Case Not Found — Take by Pleadings',
       robots: { index: false, follow: false },
     };
   }
@@ -42,6 +42,8 @@ export async function generateMetadata({ params }: CasePageProps) {
       `${c.c} landmark case India`,
       c.n || '',
       'Indian court judgment summary',
+      'Take by Pleadings',
+      'Pleadings',
     ].filter(Boolean))
   );
 
@@ -57,14 +59,14 @@ export async function generateMetadata({ params }: CasePageProps) {
       url: canonicalUrl,
       title: shareCopy.ogTitle,
       description: shareCopy.ogDescription,
-      siteName: 'Pleadings',
+      siteName: 'Take by Pleadings',
       images: [
         {
           url: ogImageUrl,
           width: 1200,
           height: 630,
           type: 'image/png',
-          alt: `${c.t} — Case Explained | Pleadings`,
+          alt: `${c.t} — Case Explained | Take by Pleadings`,
         },
       ],
     },
@@ -127,12 +129,20 @@ export default async function CasePage({ params }: CasePageProps) {
         image: `${baseUrl}/case/${encodeURIComponent(c.s)}/opengraph-image`,
         author: {
           '@type': 'Organization',
-          name: 'Pleadings Legal Team',
+          name: 'Take by Pleadings Legal Team',
+          alternateName: 'Pleadings Legal Team',
         },
         publisher: {
           '@type': 'Organization',
-          name: 'Pleadings',
+          name: 'Take by Pleadings',
+          alternateName: ['Take', 'Take by Pleadings India'],
           url: baseUrl,
+          parentOrganization: {
+            '@type': 'Organization',
+            name: 'Pleadings',
+            alternateName: ['Pleadings India', 'pleadings.in'],
+            url: baseUrl,
+          },
           logo: {
             '@type': 'ImageObject',
             url: `${baseUrl}/icon-192.png?v=3`,

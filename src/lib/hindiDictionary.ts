@@ -48,7 +48,7 @@ export const UI_COPY = {
     everydayTopicsLabel: 'Everyday rights topics',
     whatMeansTitle: 'What this means for you',
     whatMeansSub:
-      'Every case on Pleadings uses one clear four-part format so you see how a ruling affects real life.',
+      'Every case on Take by Pleadings uses one clear four-part format so you see how a ruling affects real life.',
     sampleBadge: 'Homepage sample',
     factsLabel: 'Facts',
     questionLabel: 'Question',
@@ -58,7 +58,7 @@ export const UI_COPY = {
     latestCases: 'Latest case stories',
     allCases: 'All cases',
     exploreByCategory: 'Explore by category',
-    aboutTitle: 'About Pleadings',
+    aboutTitle: 'About Take by Pleadings',
     aboutBody:
       'The law shapes ordinary life. Yet most people never get to read it in words they can follow. We read the judgment, keep to what the court actually said, and explain it simply.',
     contributeCase: 'Contribute a Case →',
@@ -86,7 +86,7 @@ export const UI_COPY = {
     readOriginalBody:
       'Official text from court archives, with every argument, precedent and concurring opinion.',
     openOriginalBtn: 'Open official judgment ↗',
-    verifiedByTeam: 'Verified by Pleadings Legal Team',
+    verifiedByTeam: 'Verified by Take by Pleadings Legal Team',
     spotDiscrepancy: 'Spot a discrepancy or want to submit a landmark judgment?',
     relatedCases: 'Related cases',
     translatingNotice: 'Converting to Hindi…',
@@ -123,7 +123,7 @@ export const UI_COPY = {
     everydayTopicsLabel: 'रोज़मर्रा के अधिकार विषय',
     whatMeansTitle: 'आपके लिए इसका क्या मतलब है',
     whatMeansSub:
-      'Pleadings पर हर केस एक तय 4-चरणीय प्रारूप में समझाया जाता है ताकि आप जान सकें कि फैसले का आम जीवन पर क्या असर पड़ता है।',
+      'Take by Pleadings पर हर केस एक तय 4-चरणीय प्रारूप में समझाया जाता है ताकि आप जान सकें कि फैसले का आम जीवन पर क्या असर पड़ता है।',
     sampleBadge: 'होमपेज उदाहरण',
     factsLabel: 'तथ्य (Facts)',
     questionLabel: 'सवाल (Question)',
@@ -133,7 +133,7 @@ export const UI_COPY = {
     latestCases: 'नवीनतम केस कहानियाँ',
     allCases: 'सभी केस',
     exploreByCategory: 'कानूनी श्रेणी के अनुसार खोजें',
-    aboutTitle: 'Pleadings के बारे में',
+    aboutTitle: 'Take by Pleadings के बारे में',
     aboutBody:
       'कानून आम जीवन को आकार देता है, फिर भी ज़्यादातर लोग इसे सरल शब्दों में नहीं पढ़ पाते। हम पूरा फैसला पढ़ते हैं, अदालत की असली बात पर रहते हैं और उसे आसानी से समझाते हैं।',
     contributeCase: 'केस जोड़ें →',
@@ -160,7 +160,7 @@ export const UI_COPY = {
     readOriginalTitle: 'मूल न्यायालय निर्णय पढ़ें',
     readOriginalBody: 'अदालत के अभिलेख से मूल पाठ — हर दलील, नज़ीर और सहमति के साथ।',
     openOriginalBtn: 'मूल निर्णय खोलें ↗',
-    verifiedByTeam: 'Pleadings Legal Team द्वारा सत्यापित',
+    verifiedByTeam: 'Take by Pleadings Legal Team द्वारा सत्यापित',
     spotDiscrepancy: 'कोई त्रुटि मिली या नया प्रमुख मामला भेजना चाहते हैं?',
     relatedCases: 'संबंधित मामले',
     translatingNotice: 'हिंदी में अनुवाद हो रहा है…',

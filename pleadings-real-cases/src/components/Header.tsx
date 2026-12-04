@@ -38,9 +38,9 @@ export default function Header({ onOpenSearch }: HeaderProps) {
   return (
     <header className="top">
       <div className="wrap">
-        <Link href="/" className="logo" aria-label="Pleadings home">
+        <Link href="/" className="logo" aria-label="Take by Pleadings home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="Pleadings" width={97} height={26} />
+          <img src="/logo.png?v=2" alt="Take by Pleadings" width={54} height={38} />
         </Link>
         <nav className="dnav" aria-label="Main">
           <Link href="/" className={pathname === '/' ? 'on' : ''}>

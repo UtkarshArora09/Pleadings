@@ -13,7 +13,7 @@ export default function Footer() {
     <footer>
       <div className="wrap">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="Pleadings" style={{ height: '22px', width: 'auto', display: 'block' }} />
+        <img src="/logo.png?v=2" alt="Take by Pleadings" width={57} height={40} style={{ height: '40px', width: 'auto', display: 'block' }} />
         <div className="fl">
           <Link href="/explore">{ui.exploreCases}</Link>
           <Link href="/latest">{ui.navLatest}</Link>
@@ -22,7 +22,7 @@ export default function Footer() {
           <Link href="/saved">{ui.navSaved}</Link>
         </div>
         <p style={{ margin: '8px 0 0', color: 'var(--mute)' }}>
-          {ui.footerTagline}
+          <strong>Take by Pleadings</strong> — By <strong>Pleadings</strong> · {ui.footerTagline}
         </p>
         <p style={{ marginTop: '6px', fontSize: '12.5px', color: 'var(--mute)' }}>
           {ui.footerDisclaimer}

@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export const alt = 'Pleadings — Case Explained in Simple Words';
+export const alt = 'Take by Pleadings — Case Explained in Simple Words';
 export const size = {
   width: 1200,
   height: 630,
@@ -79,9 +79,9 @@ export default async function Image({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               {logoUri ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoUri} alt="Pleadings" style={{ height: '38px', width: '142px', objectFit: 'contain' }} />
+                <img src={logoUri} alt="Take by Pleadings" style={{ height: '50px', width: '72px', objectFit: 'contain' }} />
               ) : (
-                <div style={{ fontSize: '34px', fontWeight: 700, color: '#111110' }}>Pleadings</div>
+                <div style={{ fontSize: '34px', fontWeight: 700, color: '#111110' }}>Take by Pleadings</div>
               )}
               <div style={{ fontSize: '15px', fontWeight: 700, letterSpacing: '0.09em', color: '#57534e' }}>
                 INDIAN LAW, MADE CLEAR
@@ -179,11 +179,11 @@ export default async function Image({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={logoUri}
-                alt="Pleadings"
-                style={{ height: '38px', width: '142px', objectFit: 'contain' }}
+                alt="Take by Pleadings"
+                style={{ height: '50px', width: '72px', objectFit: 'contain' }}
               />
             ) : (
-              <div style={{ fontSize: '34px', fontWeight: 700, color: '#111110' }}>Pleadings</div>
+              <div style={{ fontSize: '34px', fontWeight: 700, color: '#111110' }}>Take by Pleadings</div>
             )}
 
             <div

@@ -2,10 +2,10 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Pleadings — Indian law, made clear.',
-    short_name: 'Pleadings',
+    name: 'Take by Pleadings — Indian law, made clear.',
+    short_name: 'Take by Pleadings',
     description:
-      'We turn real Indian court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
+      'Take by Pleadings (by parent company Pleadings) turns real Indian court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',

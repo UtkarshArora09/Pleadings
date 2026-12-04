@@ -56,10 +56,10 @@ export function buildSeoCaseTitle(c: Pick<CaseRecord, 't' | 'y'>): string {
 
   if (shortCaseName !== full) {
     const metaSuffix = c.y ? `${full}, ${c.y}` : full;
-    return `${shortCaseName} case explained in simple words (${metaSuffix}) — Pleadings`;
+    return `${shortCaseName} case explained in simple words (${metaSuffix}) — Take by Pleadings`;
   }
 
-  return `${full} — Case Explained in Simple Words${c.y ? ` (${c.y})` : ''} | Pleadings`;
+  return `${full} — Case Explained in Simple Words${c.y ? ` (${c.y})` : ''} | Take by Pleadings`;
 }
 
 export function buildSeoCaseDescription(
@@ -71,7 +71,7 @@ export function buildSeoCaseDescription(
     `${title} explained in simple words:`,
     cleanText(c.o) || cleanText(c.sum),
     cleanText(c.l) && cleanText(c.l) !== 'Not stated in the judgment' ? `Law: ${cleanText(c.l)}.` : '',
-    cleanText(dailyTakeaway) || 'Facts, decision & what it means for you on Pleadings.',
+    cleanText(dailyTakeaway) || 'Facts, decision & what it means for you on Take by Pleadings.',
   ].filter(Boolean);
 
   return trimAtBoundary(parts.join(' '), 160);
@@ -106,7 +106,7 @@ export function buildCaseShareCopy(
   const metaLine = metaParts.join(' · ');
 
   const aboutPleadings =
-    'Pleadings turns real Indian court judgments into clear, plain-language stories you can read in minutes. Understand what the court said and what it means for you.';
+    'Take by Pleadings turns real Indian court judgments into clear, plain-language stories you can read in minutes. Understand what the court said and what it means for you.';
 
   const lines = [
     `⚖️ ${headline}`,
@@ -121,7 +121,7 @@ export function buildCaseShareCopy(
   const ogDescription = [
     brief,
     meaningLine ? `What it means for you: ${meaningLine}` : verdict ? `Ruling: ${verdict}.` : '',
-    `Read in ${readTime} min on Pleadings — tap to read the full case.`,
+    `Read in ${readTime} min on Take by Pleadings — tap to read the full case.`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -135,7 +135,7 @@ export function buildCaseShareCopy(
     verdict,
     text,
     formatWithUrl: (url: string) => `${text}\n${url}`,
-    ogTitle: `${headline} — Case Explained | Pleadings`,
+    ogTitle: `${headline} — Case Explained | Take by Pleadings`,
     ogDescription: trimAtBoundary(ogDescription, 195),
   };
 }

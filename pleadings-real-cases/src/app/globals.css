@@ -80,7 +80,7 @@ header.top .wrap {
 }
 
 .logo img {
-  height: 26px;
+  height: 38px;
   width: auto;
   display: block;
 }
@@ -483,7 +483,8 @@ footer a:hover {
 }
 
 footer img {
-  height: 22px;
+  height: 40px;
+  width: auto;
   display: block;
 }
 

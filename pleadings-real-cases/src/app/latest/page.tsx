@@ -8,9 +8,9 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: 'Latest Cases (Last 24 Hours) — Pleadings',
+  title: 'Latest Cases (Last 24 Hours) — Take by Pleadings',
   description:
-    'Freshly uploaded Indian court judgments from the last 24 hours, explained in simple plain language.',
+    'Freshly uploaded Indian court judgments from the last 24 hours on Take by Pleadings, explained in simple plain language.',
   alternates: {
     canonical: 'https://www.pleadings.in/latest',
   },
