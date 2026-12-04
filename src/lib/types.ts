@@ -6,9 +6,11 @@ export type LegalCategory =
   | 'Property'
   | 'Service Law'
   | 'Consumer Law'
-  | 'Commercial Law';
+  | 'Commercial Law'
+  | 'Landmark Cases';
 
 export const CATEGORIES: LegalCategory[] = [
+  'Landmark Cases',
   'Criminal Law',
   'Constitutional Law',
   'Civil Law',

@@ -61,6 +61,12 @@ export const CATEGORY_SVGS: Record<string, React.ReactNode> = {
       <rect x="242" y="60" width="20" height="108" stroke="#b3202a" />
     </>
   ),
+  'Landmark Cases': (
+    <>
+      <path d="M120 82l80-36 80 36" stroke="#b3202a" strokeWidth="4" />
+      <path d="M136 90v76M168 90v76M200 90v76M232 90v76M264 90v76M116 168h168M108 180h184" />
+    </>
+  ),
 };
 
 export default function CategoryArt({ category, year, className = '' }: CategoryArtProps) {

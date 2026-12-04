@@ -1,6 +1,7 @@
 import type { SiteLang } from '../components/LanguageContext';
 
 export const CATEGORY_HI: Record<string, string> = {
+  'Landmark Cases': 'प्रमुख ऐतिहासिक मामले',
   'Criminal Law': 'आपराधिक कानून',
   'Constitutional Law': 'संवैधानिक कानून',
   'Civil Law': 'दीवानी कानून',
