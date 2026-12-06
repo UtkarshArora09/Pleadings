@@ -1,9 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { caseStore } from '../lib/caseStore';
-import { resolveSiteUrl } from '../lib/siteUrl';
+import { getStaticSiteUrl } from '../lib/siteUrl';
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+export const revalidate = 3600;
 
 function resolveValidImageUrl(img: string | undefined, baseUrl: string): string | null {
   if (!img || typeof img !== 'string') return null;
@@ -15,7 +14,7 @@ function resolveValidImageUrl(img: string | undefined, baseUrl: string): string 
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = await resolveSiteUrl();
+  const baseUrl = getStaticSiteUrl();
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [

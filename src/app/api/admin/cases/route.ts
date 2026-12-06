@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { caseStore } from '../../../../lib/caseStore';
 import type { CaseRecord } from '../../../../lib/types';
 
@@ -44,12 +44,16 @@ export async function POST(request: NextRequest) {
     };
 
     const saved = await caseStore.saveCase(newRecord);
+    caseStore.invalidateCache();
+    revalidateTag('cases', 'max');
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
+    revalidatePath('/api/cases');
     if (saved?.s) {
+      revalidateTag(`case:${saved.s.toLowerCase()}`, 'max');
       revalidatePath(`/case/${saved.s}`);
     }
 

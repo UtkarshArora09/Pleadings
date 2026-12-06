@@ -1,5 +1,7 @@
+import { unstable_cache } from 'next/cache';
 import type { CaseRecord } from './types.ts';
 import { INITIAL_CASES } from './initialCases.ts';
+import { toCaseSummary } from './readTime.ts';
 import {
   isSupabaseConfigured,
   fetchCasesFromSupabase,
@@ -10,32 +12,91 @@ import {
   getCaseViewsFromSupabase,
 } from './supabase.ts';
 
+const MEMORY_FRESH_TTL_MS = 60_000;
+const MEMORY_STALE_TTL_MS = 300_000;
+
 let inMemoryStore: CaseRecord[] = [...INITIAL_CASES];
+let hasSyncedRemote = false;
+let lastSyncedAt = 0;
+let inFlightSync: Promise<void> | null = null;
+const inFlightSlugMap = new Map<string, Promise<CaseRecord | null>>();
 const deletedSlugsMemory = new Set<string>();
 const INITIAL_SLUG_SET = new Set(INITIAL_CASES.map((c) => c.s.toLowerCase()));
 
+const getCachedRemoteCases = unstable_cache(
+  async () => fetchCasesFromSupabase(),
+  ['supabase-all-cases-v1'],
+  { revalidate: 60, tags: ['cases'] }
+);
+
+function getCachedRemoteCaseBySlug(normalizedSlug: string): Promise<CaseRecord | null> {
+  return unstable_cache(
+    async () => fetchCaseBySlugFromSupabase(normalizedSlug),
+    ['supabase-case-by-slug-v1', normalizedSlug],
+    { revalidate: 120, tags: ['cases', `case:${normalizedSlug}`] }
+  )();
+}
+
+function mergeRemoteCases(dbCases: CaseRecord[]) {
+  const dbSlugSet = new Set(dbCases.map((c) => c.s.toLowerCase()));
+  const archivedSlugs = new Set(
+    dbCases.filter((c) => c.status === 'archived').map((c) => c.s.toLowerCase())
+  );
+
+  const activeDbCases = dbCases.filter(
+    (c) => c.status !== 'archived' && !deletedSlugsMemory.has(c.s.toLowerCase())
+  );
+
+  const remainingSeeds = INITIAL_CASES.filter((c) => {
+    const low = c.s.toLowerCase();
+    return !dbSlugSet.has(low) && !archivedSlugs.has(low) && !deletedSlugsMemory.has(low);
+  });
+
+  inMemoryStore = [...activeDbCases, ...remainingSeeds];
+  hasSyncedRemote = true;
+  lastSyncedAt = Date.now();
+}
+
+async function syncAllWithSupabase(bypassCache = false): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  if (inFlightSync && !bypassCache) {
+    return inFlightSync;
+  }
+
+  const run = (async () => {
+    try {
+      const dbCases = bypassCache
+        ? await fetchCasesFromSupabase()
+        : await getCachedRemoteCases();
+      mergeRemoteCases(dbCases);
+    } catch (err) {
+      console.warn('CaseStore sync exception:', err);
+    } finally {
+      inFlightSync = null;
+    }
+  })();
+
+  if (!bypassCache) {
+    inFlightSync = run;
+  }
+  return run;
+}
+
 export const CaseStore = {
-  async getAll(publishedOnly = false): Promise<CaseRecord[]> {
+  invalidateCache() {
+    hasSyncedRemote = false;
+    lastSyncedAt = 0;
+  },
+
+  async getAll(publishedOnly = false, bypassCache = false): Promise<CaseRecord[]> {
     if (isSupabaseConfigured()) {
-      try {
-        const dbCases = await fetchCasesFromSupabase();
-        const dbSlugSet = new Set(dbCases.map((c) => c.s.toLowerCase()));
-        const archivedSlugs = new Set(
-          dbCases.filter((c) => c.status === 'archived').map((c) => c.s.toLowerCase())
-        );
-
-        const activeDbCases = dbCases.filter(
-          (c) => c.status !== 'archived' && !deletedSlugsMemory.has(c.s.toLowerCase())
-        );
-
-        const remainingSeeds = INITIAL_CASES.filter((c) => {
-          const low = c.s.toLowerCase();
-          return !dbSlugSet.has(low) && !archivedSlugs.has(low) && !deletedSlugsMemory.has(low);
-        });
-
-        inMemoryStore = [...activeDbCases, ...remainingSeeds];
-      } catch (err) {
-        console.warn('CaseStore sync exception:', err);
+      const ageMs = Date.now() - lastSyncedAt;
+      if (bypassCache || !hasSyncedRemote) {
+        await syncAllWithSupabase(bypassCache);
+      } else if (ageMs >= MEMORY_STALE_TTL_MS) {
+        await syncAllWithSupabase(false);
+      } else if (ageMs >= MEMORY_FRESH_TTL_MS) {
+        void syncAllWithSupabase(false);
       }
     }
 
@@ -49,44 +110,71 @@ export const CaseStore = {
     return visible;
   },
 
-  async getBySlug(slug: string, publishedOnly = false): Promise<CaseRecord | null> {
+  async getBySlug(slug: string, publishedOnly = false, bypassCache = false): Promise<CaseRecord | null> {
     const normalized = slug.trim().toLowerCase();
     if (!normalized || deletedSlugsMemory.has(normalized)) return null;
 
-    // Always query authoritative Supabase first across serverless instances
-    if (isSupabaseConfigured()) {
-      try {
-        const remote = await fetchCaseBySlugFromSupabase(normalized);
-        if (remote) {
-          if (remote.status === 'archived') {
-            inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
-            return null;
-          }
-          const idx = inMemoryStore.findIndex((c) => c.s.toLowerCase() === normalized);
-          if (idx >= 0) {
-            inMemoryStore[idx] = remote;
-          } else {
-            inMemoryStore.unshift(remote);
-          }
-          if (publishedOnly && remote.status !== 'published') return null;
-          return remote;
-        }
-
-        // Not present in Supabase: only return if it is an un-deleted pre-seeded case
-        const seedFallback = INITIAL_CASES.find((c) => c.s.toLowerCase() === normalized);
-        if (seedFallback) {
-          if (publishedOnly && seedFallback.status !== 'published') return null;
-          return seedFallback;
-        }
-        // Clean stale entry from local cache if deleted on another lambda
-        inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
-        return null;
-      } catch (err) {
-        console.warn('CaseStore remote getBySlug warning:', err);
+    if (!bypassCache && hasSyncedRemote && Date.now() - lastSyncedAt < MEMORY_FRESH_TTL_MS) {
+      const memHit = inMemoryStore.find(
+        (c) => c.s.toLowerCase() === normalized && c.status !== 'archived'
+      );
+      if (memHit) {
+        if (publishedOnly && memHit.status !== 'published') return null;
+        return memHit;
       }
     }
 
-    // Fallback when Supabase is not configured (local mock mode)
+    if (isSupabaseConfigured()) {
+      const existingFlight = !bypassCache ? inFlightSlugMap.get(normalized) : undefined;
+      const promise =
+        existingFlight ||
+        (async () => {
+          try {
+            const remote = bypassCache
+              ? await fetchCaseBySlugFromSupabase(normalized)
+              : await getCachedRemoteCaseBySlug(normalized);
+
+            if (remote) {
+              if (remote.status === 'archived') {
+                inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
+                return null;
+              }
+              const idx = inMemoryStore.findIndex((c) => c.s.toLowerCase() === normalized);
+              if (idx >= 0) {
+                inMemoryStore[idx] = remote;
+              } else {
+                inMemoryStore.unshift(remote);
+              }
+              return remote;
+            }
+
+            const seedFallback = INITIAL_CASES.find((c) => c.s.toLowerCase() === normalized);
+            if (seedFallback) {
+              return seedFallback;
+            }
+            inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
+            return null;
+          } catch (err) {
+            console.warn('CaseStore remote getBySlug warning:', err);
+            const fallback = inMemoryStore.find(
+              (c) => c.s.toLowerCase() === normalized && c.status !== 'archived'
+            );
+            return fallback || null;
+          } finally {
+            inFlightSlugMap.delete(normalized);
+          }
+        })();
+
+      if (!existingFlight && !bypassCache) {
+        inFlightSlugMap.set(normalized, promise);
+      }
+
+      const resolved = await promise;
+      if (!resolved) return null;
+      if (publishedOnly && resolved.status !== 'published') return null;
+      return resolved;
+    }
+
     const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized && c.status !== 'archived');
     if (found) {
       if (publishedOnly && found.status !== 'published') return null;
@@ -150,12 +238,13 @@ export const CaseStore = {
 
     deletedSlugsMemory.delete(uniqueSlug.toLowerCase());
     inMemoryStore.unshift(newCase);
+    lastSyncedAt = Date.now();
 
     return newCase;
   },
 
   async update(slug: string, updates: Partial<CaseRecord>): Promise<CaseRecord | null> {
-    const existing = await this.getBySlug(slug);
+    const existing = await this.getBySlug(slug, false, true);
     if (!existing) return null;
 
     const nextStatus = updates.status ?? existing.status;
@@ -184,12 +273,13 @@ export const CaseStore = {
     } else {
       inMemoryStore.unshift(updated);
     }
+    lastSyncedAt = Date.now();
 
     return updated;
   },
 
   async publish(slug: string, _reviewedBy = 'Pleadings Legal Team'): Promise<CaseRecord | null> {
-    const existing = await this.getBySlug(slug);
+    const existing = await this.getBySlug(slug, false, true);
     const nowIso = new Date().toISOString();
     const publishedAt =
       existing?.published_at ||
@@ -230,6 +320,7 @@ export const CaseStore = {
 
     deletedSlugsMemory.add(normalized);
     inMemoryStore = inMemoryStore.filter((c) => c.s.toLowerCase() !== normalized);
+    lastSyncedAt = Date.now();
 
     return true;
   },
@@ -274,12 +365,14 @@ export const CaseStore = {
 };
 
 export const caseStore = {
-  getAllCases: () => CaseStore.getAll(false),
-  getPublishedCases: () => CaseStore.getAll(true),
-  getCaseBySlug: (slug: string) => CaseStore.getBySlug(slug, false),
+  getAllCases: () => CaseStore.getAll(false, true),
+  getPublishedCases: () => CaseStore.getAll(true, false),
+  getPublishedSummaries: async () => (await CaseStore.getAll(true, false)).map(toCaseSummary),
+  getCaseBySlug: (slug: string) => CaseStore.getBySlug(slug, false, false),
+  getAdminCaseBySlug: (slug: string) => CaseStore.getBySlug(slug, false, true),
   saveCase: async (c: Partial<CaseRecord>) => {
     if (c.s) {
-      const existing = await CaseStore.getBySlug(c.s);
+      const existing = await CaseStore.getBySlug(c.s, false, true);
       if (existing) {
         return CaseStore.update(c.s, c);
       }
@@ -291,4 +384,5 @@ export const caseStore = {
   unpublishCase: (slug: string) => CaseStore.unpublish(slug),
   recordView: (slug: string) => CaseStore.recordView(slug),
   getViews: (slug: string) => CaseStore.getViews(slug),
+  invalidateCache: () => CaseStore.invalidateCache(),
 };

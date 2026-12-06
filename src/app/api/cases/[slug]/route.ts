@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { caseStore } from '../../../../lib/caseStore';
 
-export const dynamic = 'force-dynamic';
+const CACHE_HEADERS = {
+  'Cache-Control': 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+  'CDN-Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+  'Netlify-CDN-Cache-Control': 'public, durable, max-age=60, stale-while-revalidate=300',
+};
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
   try {
@@ -18,7 +22,10 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, data: caseRecord });
+    return NextResponse.json(
+      { success: true, data: caseRecord },
+      { headers: CACHE_HEADERS }
+    );
   } catch (error: any) {
     console.error('Error fetching case by slug:', error);
     return NextResponse.json(

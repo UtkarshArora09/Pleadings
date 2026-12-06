@@ -10,33 +10,76 @@ export default function SavedPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+
     async function loadSaved() {
       try {
         const raw = localStorage.getItem('pl_saved') || '[]';
         const slugs: string[] = JSON.parse(raw);
 
         if (!Array.isArray(slugs) || slugs.length === 0) {
-          setSavedCases([]);
-          setLoading(false);
+          if (active) {
+            setSavedCases([]);
+            setLoading(false);
+          }
           return;
         }
 
-        const res = await fetch('/api/cases', { cache: 'no-store' });
+        // Instant hydration from local bookmark snapshots or session summary cache
+        const slugSet = new Set(slugs);
+        let hydratedCount = 0;
+        try {
+          const snapRaw = localStorage.getItem('pl_saved_snapshots');
+          const cachedRaw = sessionStorage.getItem('pl_cases_summary_cache');
+          const snapMap = snapRaw ? (JSON.parse(snapRaw) as Record<string, CaseRecord>) : {};
+          const cachedList = cachedRaw ? (JSON.parse(cachedRaw) as CaseRecord[]) : [];
+          const cachedMap = new Map<string, CaseRecord>(
+            Array.isArray(cachedList) ? cachedList.map((item) => [item.s, item]) : []
+          );
+
+          const instant: CaseRecord[] = [];
+          for (const slug of slugs) {
+            const hit = (snapMap && snapMap[slug]) || cachedMap.get(slug);
+            if (hit) instant.push(hit);
+          }
+          hydratedCount = instant.length;
+          if (active && hydratedCount > 0) {
+            setSavedCases(instant);
+            setLoading(false);
+          }
+        } catch {}
+
+        const res = await fetch('/api/cases?mode=summary');
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
-          const matched = json.data.filter((c: CaseRecord) => slugs.includes(c.s));
-          setSavedCases(matched);
+          const matched = (json.data as CaseRecord[]).filter((c) => slugSet.has(c.s));
+          if (active) {
+            setSavedCases(matched);
+          }
+          try {
+            sessionStorage.setItem('pl_cases_summary_cache', JSON.stringify(json.data));
+            const snapNext: Record<string, CaseRecord> = {};
+            for (const item of matched) {
+              snapNext[item.s] = item;
+            }
+            localStorage.setItem('pl_saved_snapshots', JSON.stringify(snapNext));
+          } catch {}
         }
       } catch (e) {
         console.error('Failed to load saved cases', e);
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     loadSaved();
     window.addEventListener('pleadings_bookmark_updated', loadSaved);
-    return () => window.removeEventListener('pleadings_bookmark_updated', loadSaved);
+    return () => {
+      active = false;
+      window.removeEventListener('pleadings_bookmark_updated', loadSaved);
+    };
   }, []);
 
   return (

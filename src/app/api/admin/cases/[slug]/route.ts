@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { caseStore } from '../../../../../lib/caseStore.ts';
 
 export async function GET(
@@ -11,7 +11,7 @@ export async function GET(
     if (!slug) {
       return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
     }
-    const c = await caseStore.getCaseBySlug(slug);
+    const c = await caseStore.getAdminCaseBySlug(slug);
     if (!c) {
       return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
     }
@@ -34,11 +34,15 @@ export async function PUT(
       reviewed_by: 'Pleadings Legal Team',
     });
 
+    caseStore.invalidateCache();
+    revalidateTag('cases', 'max');
+    revalidateTag(`case:${slug.toLowerCase()}`, 'max');
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
+    revalidatePath('/api/cases');
     revalidatePath(`/case/${slug}`);
 
     return NextResponse.json({ success: true, data: updated, case: updated });
@@ -57,11 +61,15 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
     }
     const success = await caseStore.deleteCase(slug);
+    caseStore.invalidateCache();
+    revalidateTag('cases', 'max');
+    revalidateTag(`case:${slug.toLowerCase()}`, 'max');
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
+    revalidatePath('/api/cases');
     revalidatePath(`/case/${slug}`);
     return NextResponse.json({ success });
   } catch (error: any) {

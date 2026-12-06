@@ -19,6 +19,7 @@ export default function LatestClient({ cases, initialNowMs }: LatestClientProps)
   const [nowMs, setNowMs] = useState<number>(initialNowMs);
 
   useEffect(() => {
+    Promise.resolve().then(() => setNowMs(Date.now()));
     const interval = setInterval(() => {
       setNowMs(Date.now());
     }, 30_000);

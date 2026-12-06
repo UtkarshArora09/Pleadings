@@ -4,11 +4,10 @@ import { caseStore } from '../../../lib/caseStore.ts';
 import { estimateReadTime } from '../../../lib/readTime.ts';
 import { buildCaseShareCopy, buildSeoCaseDescription } from '../../../lib/shareCard.ts';
 import { buildWhatThisMeans } from '../../../lib/whatThisMeans.ts';
-import { resolveSiteUrl } from '../../../lib/siteUrl.ts';
+import { getStaticSiteUrl } from '../../../lib/siteUrl.ts';
 import CaseArticleClient from '../../../components/CaseArticleClient.tsx';
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+export const revalidate = 300;
 
 interface CasePageProps {
   params: Promise<{ slug: string }>;
@@ -24,7 +23,7 @@ export async function generateMetadata({ params }: CasePageProps) {
     };
   }
 
-  const baseUrl = await resolveSiteUrl();
+  const baseUrl = getStaticSiteUrl();
   const encodedSlug = encodeURIComponent(c.s);
   const canonicalUrl = `${baseUrl}/case/${encodedSlug}`;
   const ogImageUrl = `${baseUrl}/case/${encodedSlug}/opengraph-image`;
@@ -87,7 +86,7 @@ export default async function CasePage({ params }: CasePageProps) {
     notFound();
   }
 
-  const allCases = await caseStore.getPublishedCases();
+  const allCases = await caseStore.getPublishedSummaries();
   const rel = allCases
     .filter((x) => x.s !== c.s)
     .map((x) => ({
@@ -102,7 +101,7 @@ export default async function CasePage({ params }: CasePageProps) {
   const breakdown = buildWhatThisMeans(c);
   const shareCopy = buildCaseShareCopy(c, readTime, breakdown.dailyLife);
   const seoDescription = buildSeoCaseDescription(c, breakdown.dailyLife);
-  const baseUrl = await resolveSiteUrl();
+  const baseUrl = getStaticSiteUrl();
   const canonicalUrl = `${baseUrl}/case/${encodeURIComponent(c.s)}`;
 
   const rawSrc = (c.src || '').trim();

@@ -3,8 +3,7 @@ import React, { Suspense } from 'react';
 import { caseStore } from '../../lib/caseStore.ts';
 import ExploreClient from './ExploreClient.tsx';
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'Explore Indian Court Cases — Take by Pleadings',
@@ -16,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ExplorePage() {
-  const cases = await caseStore.getPublishedCases();
+  const cases = await caseStore.getPublishedSummaries();
 
   return (
     <Suspense fallback={<div className="wrap pg"><div className="empty"><h3>Loading library…</h3></div></div>}>

@@ -62,6 +62,30 @@ export default function CaseReaderClient({ caseRecord }: CaseReaderClientProps) 
       }
 
       localStorage.setItem('pl_saved', JSON.stringify(saved));
+      try {
+        const snapRaw = localStorage.getItem('pl_saved_snapshots') || '{}';
+        const snaps = JSON.parse(snapRaw) as Record<string, CaseRecord>;
+        const nextSnaps: Record<string, CaseRecord> = snaps && typeof snaps === 'object' ? { ...snaps } : {};
+        if (nextState) {
+          nextSnaps[caseRecord.s] = {
+            ...caseRecord,
+            read_time: readTime,
+            w: '',
+            r: '',
+            i: '',
+            x: [],
+            img2: '',
+            cap: '',
+            timeline: undefined,
+            what_this_means: undefined,
+            evidence: null,
+            report: null,
+          };
+        } else {
+          delete nextSnaps[caseRecord.s];
+        }
+        localStorage.setItem('pl_saved_snapshots', JSON.stringify(nextSnaps));
+      } catch {}
       setIsBookmarked(nextState);
       window.dispatchEvent(new CustomEvent('pleadings_bookmark_updated'));
     } catch {

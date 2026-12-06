@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { caseStore } from '../../../../../../lib/caseStore.ts';
 
 export async function POST(
@@ -22,11 +22,15 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
     }
 
+    caseStore.invalidateCache();
+    revalidateTag('cases', 'max');
+    revalidateTag(`case:${slug.toLowerCase()}`, 'max');
     revalidatePath('/');
     revalidatePath('/explore');
     revalidatePath('/latest');
     revalidatePath('/admin');
     revalidatePath('/sitemap.xml');
+    revalidatePath('/api/cases');
     revalidatePath(`/case/${slug}`);
 
     return NextResponse.json({ success: true, data: updated, case: updated });
