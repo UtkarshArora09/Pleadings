@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import PublicShell from '../components/PublicShell';
 import { getStaticSiteUrl } from '../lib/siteUrl';
+import { safeJsonLd } from '../lib/caseValidation';
 
 const siteUrl = getStaticSiteUrl();
 
@@ -142,7 +143,7 @@ export default function RootLayout({
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(siteJsonLd) }}
         />
       </head>
       <body className="min-h-screen flex flex-col antialiased">

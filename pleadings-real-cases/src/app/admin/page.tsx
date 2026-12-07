@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import React from 'react';
+import { redirect } from 'next/navigation';
 import { caseStore } from '../../lib/caseStore';
+import { isServerAuthenticated } from '../../lib/auth';
 import AdminStudioClient from './AdminStudioClient';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +14,11 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
+  const isAuth = await isServerAuthenticated();
+  if (!isAuth) {
+    redirect('/admin/login?returnUrl=/admin');
+  }
+
   const cases = await caseStore.getAllCases();
 
   return (

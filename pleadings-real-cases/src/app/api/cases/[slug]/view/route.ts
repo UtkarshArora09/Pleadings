@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { caseStore } from '../../../../../lib/caseStore.ts';
+import { getVerifiedClientIp } from '../../../../../lib/rateLimit.ts';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -12,16 +13,6 @@ const NO_STORE = {
 const viewDebounceMap = new Map<string, number>();
 const DEBOUNCE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 
-function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0].trim();
-  }
-  const realIp = req.headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
-  return '127.0.0.1';
-}
-
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -32,7 +23,7 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Slug is required' }, { status: 400 });
     }
 
-    const clientIp = getClientIp(request);
+    const clientIp = getVerifiedClientIp(request);
     const debounceKey = `${clientIp}:${slug.toLowerCase()}`;
     const now = Date.now();
     const lastViewTime = viewDebounceMap.get(debounceKey) || 0;

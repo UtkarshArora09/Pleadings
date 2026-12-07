@@ -1,29 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { caseStore } from '../../../../lib/caseStore';
+import { isRequestAuthenticated } from '../../../../lib/auth';
+import { parseAdminCasePayload } from '../../../../lib/caseValidation';
 import type { CaseRecord } from '../../../../lib/types';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!isRequestAuthenticated(request)) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized. Admin credentials required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const cases = await caseStore.getAllCases();
     return NextResponse.json({ success: true, count: cases.length, data: cases });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Admin GET cases failed:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch cases' },
+      { success: false, error: 'Failed to fetch cases.' },
       { status: 500 }
     );
   }
 }
 
 export async function POST(request: NextRequest) {
+  if (!isRequestAuthenticated(request)) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized. Admin credentials required.' },
+      { status: 401 }
+    );
+  }
+
   try {
-    const body = await request.json();
-    if (!body.t || !body.c) {
+    const rawBody = await request.json().catch(() => null);
+    const body = parseAdminCasePayload(rawBody);
+    if (!body || !body.t || !body.c) {
       return NextResponse.json(
-        { success: false, error: 'Title and Category are required' },
+        { success: false, error: 'Valid Title and Category are required.' },
         { status: 400 }
       );
     }
@@ -35,7 +52,7 @@ export async function POST(request: NextRequest) {
       .slice(0, 60);
 
     const newRecord: CaseRecord = {
-      ...body,
+      ...(body as CaseRecord),
       s: slug || `case-${Date.now()}`,
       status: body.status || 'draft',
       reviewed_by: 'Pleadings Legal Team',
@@ -58,10 +75,10 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, data: saved, case: saved });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Admin POST case failed:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to save case' },
+      { success: false, error: 'Failed to save case.' },
       { status: 500 }
     );
   }

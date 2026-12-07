@@ -202,51 +202,72 @@ export function verify(res: any, source: string): { data: Partial<CaseRecord>; e
 async function callAI(text: string): Promise<any> {
   // Option A: Anthropic Claude
   if (process.env.ANTHROPIC_API_KEY) {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: process.env.CLAUDE_MODEL || 'claude-3-5-sonnet-20241022',
-        max_tokens: 8000,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: `<judgment>\n${text}\n</judgment>\n\nReturn the JSON object now.` }],
-      }),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': process.env.ANTHROPIC_API_KEY,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: process.env.CLAUDE_MODEL || 'claude-3-5-sonnet-20241022',
+          max_tokens: 8000,
+          system: SYSTEM_PROMPT,
+          messages: [{ role: 'user', content: `<judgment>\n${text.slice(0, 150000)}\n</judgment>\n\nReturn the JSON object now.` }],
+        }),
+      });
 
-    if (r.ok) {
-      const j = await r.json();
-      const out = (j.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
-      const m = out.match(/\{[\s\S]*\}/);
-      if (m) return JSON.parse(m[0]);
+      if (r.ok) {
+        const j = await r.json();
+        const out = (j.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
+        const m = out.match(/\{[\s\S]*\}/);
+        if (m) return JSON.parse(m[0]);
+      }
+    } catch {
+      // Fall through cleanly on timeout or upstream error
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   // Option B: Google Gemini
   if (process.env.GEMINI_API_KEY) {
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: [{ parts: [{ text: `<judgment>\n${text.slice(0, 150000)}\n</judgment>\n\nReturn the JSON object now.` }] }],
-          generationConfig: { response_mime_type: 'application/json' },
-        }),
-      }
-    );
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const r = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
+        {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'content-type': 'application/json',
+            'x-goog-api-key': process.env.GEMINI_API_KEY,
+          },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: [{ parts: [{ text: `<judgment>\n${text.slice(0, 150000)}\n</judgment>\n\nReturn the JSON object now.` }] }],
+            generationConfig: { response_mime_type: 'application/json' },
+          }),
+        }
+      );
 
-    if (r.ok) {
-      const j = await r.json();
-      const content = j.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (content) {
-        const m = content.match(/\{[\s\S]*\}/);
-        if (m) return JSON.parse(m[0]);
+      if (r.ok) {
+        const j = await r.json();
+        const content = j.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (content) {
+          const m = content.match(/\{[\s\S]*\}/);
+          if (m) return JSON.parse(m[0]);
+        }
       }
+    } catch {
+      // Fall through cleanly to local heuristic parser
+    } finally {
+      clearTimeout(timer);
     }
   }
 

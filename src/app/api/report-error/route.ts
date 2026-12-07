@@ -2,32 +2,17 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { saveErrorReportToSupabase } from '../../../lib/supabase';
 import { sendAdminAlertEmail } from '../../../lib/email';
+import { checkRateLimit, getVerifiedClientIp } from '../../../lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
-// Simple rate limiter per IP (max 5 error reports per 15 min)
-const rateMap = new Map<string, { count: number; resetAt: number }>();
-
-function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
-  return req.headers.get('x-real-ip')?.trim() || '127.0.0.1';
-}
-
 export async function POST(req: NextRequest) {
-  const clientIp = getClientIp(req);
-  const now = Date.now();
-  const entry = rateMap.get(clientIp);
-  if (entry && entry.resetAt > now) {
-    if (entry.count >= 5) {
-      return NextResponse.json(
-        { success: false, error: 'Too many correction reports. Please wait a few minutes.' },
-        { status: 429 }
-      );
-    }
-    entry.count += 1;
-  } else {
-    rateMap.set(clientIp, { count: 1, resetAt: now + 15 * 60 * 1000 });
+  const clientIp = getVerifiedClientIp(req);
+  if (!checkRateLimit(`report_error:${clientIp}`, 5, 15 * 60 * 1000)) {
+    return NextResponse.json(
+      { success: false, error: 'Too many correction reports. Please wait a few minutes.' },
+      { status: 429 }
+    );
   }
 
   try {

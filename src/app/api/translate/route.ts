@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, getVerifiedClientIp } from '../../../lib/rateLimit';
 
 const MAX_ITEMS = 20;
 const CACHE = new Map<string, Record<string, string>>();
@@ -42,11 +43,14 @@ async function translateMapViaGemini(fields: Record<string, string>): Promise<Re
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
       {
         method: 'POST',
         signal: controller.signal,
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         body: JSON.stringify({
           system_instruction: {
             parts: [
@@ -121,6 +125,14 @@ async function translateMapViaAnthropic(fields: Record<string, string>): Promise
 }
 
 export async function POST(request: NextRequest) {
+  const clientIp = getVerifiedClientIp(request);
+  if (!checkRateLimit(`translate:${clientIp}`, 30, 60 * 1000)) {
+    return NextResponse.json(
+      { success: false, error: 'Too many translation requests. Please wait a minute.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await request.json();
     const rawFields = body?.fields;
@@ -165,10 +177,10 @@ export async function POST(request: NextRequest) {
     CACHE.set(cacheKey, translated);
 
     return NextResponse.json({ success: true, translated });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Translation API error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Translation failed.' },
+      { success: false, error: 'Translation failed.' },
       { status: 500 }
     );
   }

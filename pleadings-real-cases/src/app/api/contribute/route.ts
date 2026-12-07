@@ -1,15 +1,49 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { saveSubmissionToSupabase, isSupabaseConfigured } from '../../../lib/supabase';
 import { sendCaseContributionEmails } from '../../../lib/email';
+import { checkRateLimit, getVerifiedClientIp } from '../../../lib/rateLimit';
+import { sanitizeHttpUrl } from '../../../lib/caseValidation';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
-  try {
-    const data = await req.json().catch(() => null);
+const ContributeSchema = z.object({
+  advocateName: z.string().trim().min(1).max(160),
+  barAssociation: z.string().trim().max(200).optional(),
+  email: z.string().trim().email().max(200),
+  phone: z.string().trim().min(6).max(40),
+  designation: z.string().trim().max(100).optional(),
+  caseTitle: z.string().trim().min(2).max(300),
+  court: z.string().trim().min(2).max(160),
+  year: z.string().trim().min(2).max(20),
+  citation: z.string().trim().min(1).max(300),
+  statutes: z.string().trim().min(1).max(1000),
+  doctrine: z.string().trim().max(500).optional(),
+  facts: z.string().trim().min(5).max(15000),
+  issues: z.string().trim().max(8000).optional(),
+  prosecutionArgs: z.string().trim().max(8000).optional(),
+  defenceArgs: z.string().trim().max(8000).optional(),
+  holdingAndRatio: z.string().trim().min(5).max(15000),
+  whyItMatters: z.string().trim().max(8000).optional(),
+  judgmentUrl: z.string().trim().max(1000).optional(),
+  additionalNotes: z.string().trim().max(5000).optional(),
+  website: z.string().optional(),
+});
 
-    if (!data) {
+export async function POST(req: NextRequest) {
+  const clientIp = getVerifiedClientIp(req);
+  if (!checkRateLimit(`contribute:${clientIp}`, 5, 15 * 60 * 1000)) {
+    return NextResponse.json(
+      { success: false, error: 'Too many submissions from this connection. Please try again later.' },
+      { status: 429 }
+    );
+  }
+
+  try {
+    const raw = await req.json().catch(() => null);
+
+    if (!raw || typeof raw !== 'object') {
       return NextResponse.json(
         { success: false, error: 'Invalid submission data.' },
         { status: 400 }
@@ -17,7 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Honeypot spam protection
-    if (data.website && String(data.website).trim().length > 0) {
+    if (raw.website && String(raw.website).trim().length > 0) {
       return NextResponse.json({
         success: true,
         submissionId: `sub_${Date.now()}_ok`,
@@ -25,55 +59,44 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Mandatory fields validation (barCouncilNo no longer required)
-    if (!data.advocateName?.trim() || !data.email?.trim() || !data.phone?.trim()) {
+    const parsed = ContributeSchema.safeParse(raw);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'Please fill in all mandatory Contributor Profile fields.' },
+        { success: false, error: 'Please provide valid contributor and case fields within allowed limits.' },
         { status: 400 }
       );
     }
 
-    if (!data.caseTitle?.trim() || !data.court?.trim() || !data.year?.trim() || !data.citation?.trim() || !data.statutes?.trim()) {
-      return NextResponse.json(
-        { success: false, error: 'Please fill in all mandatory Case Identification fields.' },
-        { status: 400 }
-      );
-    }
-
-    if (!data.facts?.trim() || !data.holdingAndRatio?.trim()) {
-      return NextResponse.json(
-        { success: false, error: 'Please provide both Statement of Facts and Court Holding & Ratio Decidendi.' },
-        { status: 400 }
-      );
-    }
+    const data = parsed.data;
+    const safeJudgmentUrl = data.judgmentUrl ? sanitizeHttpUrl(data.judgmentUrl, '') : '';
 
     const submissionId = `sub_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const submissionRecord = {
       id: submissionId,
       submittedAt: new Date().toISOString(),
       advocate: {
-        name: data.advocateName.trim(),
+        name: data.advocateName,
         barCouncilNo: 'N/A',
-        barAssociation: (data.barAssociation || 'Bar Association').trim(),
-        email: data.email.trim().toLowerCase(),
-        phone: data.phone.trim(),
-        designation: (data.designation || 'Contributor').trim(),
+        barAssociation: data.barAssociation || 'Bar Association',
+        email: data.email.toLowerCase(),
+        phone: data.phone,
+        designation: data.designation || 'Contributor',
       },
       caseDetails: {
-        title: data.caseTitle.trim(),
-        court: data.court.trim(),
-        year: data.year.trim(),
-        citation: data.citation.trim(),
-        statutes: data.statutes.trim(),
-        doctrine: (data.doctrine || '').trim(),
-        facts: data.facts.trim(),
-        issues: (data.issues || '').trim(),
-        prosecutionArgs: (data.prosecutionArgs || '').trim(),
-        defenceArgs: (data.defenceArgs || '').trim(),
-        holdingAndRatio: data.holdingAndRatio.trim(),
-        whyItMatters: (data.whyItMatters || '').trim(),
-        judgmentUrl: (data.judgmentUrl || '').trim(),
-        additionalNotes: (data.additionalNotes || '').trim(),
+        title: data.caseTitle,
+        court: data.court,
+        year: data.year,
+        citation: data.citation,
+        statutes: data.statutes,
+        doctrine: data.doctrine || '',
+        facts: data.facts,
+        issues: data.issues || '',
+        prosecutionArgs: data.prosecutionArgs || '',
+        defenceArgs: data.defenceArgs || '',
+        holdingAndRatio: data.holdingAndRatio,
+        whyItMatters: data.whyItMatters || '',
+        judgmentUrl: safeJudgmentUrl,
+        additionalNotes: data.additionalNotes || '',
       },
       status: 'PENDING_VERIFICATION',
     };
@@ -89,10 +112,10 @@ export async function POST(req: NextRequest) {
       submissionId,
       emailNotice: 'Verification acknowledgement dispatched. Editorial review by Pleadings Legal Team underway.',
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Contribute submission error:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to submit case for review.' },
+      { success: false, error: 'Failed to submit case for review.' },
       { status: 500 }
     );
   }

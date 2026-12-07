@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { caseStore } from '../../../../../../lib/caseStore.ts';
+import { isRequestAuthenticated } from '../../../../../../lib/auth';
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  if (!isRequestAuthenticated(request)) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized. Admin credentials required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const { slug } = await params;
     if (!slug) {
@@ -34,7 +42,8 @@ export async function POST(
     revalidatePath(`/case/${slug}`);
 
     return NextResponse.json({ success: true, data: updated, case: updated });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('Admin publish case failed:', error);
+    return NextResponse.json({ success: false, error: 'Failed to update publish status.' }, { status: 500 });
   }
 }

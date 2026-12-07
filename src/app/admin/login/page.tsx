@@ -4,10 +4,24 @@ import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
+function sanitizeAdminReturnUrl(raw: string | null): string {
+  if (!raw || typeof raw !== 'string') return '/admin';
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith('/admin') &&
+    !trimmed.startsWith('//') &&
+    !trimmed.includes('\\') &&
+    !trimmed.includes('://')
+  ) {
+    return trimmed;
+  }
+  return '/admin';
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnUrl = searchParams.get('returnUrl') || '/admin';
+  const returnUrl = sanitizeAdminReturnUrl(searchParams.get('returnUrl'));
 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);

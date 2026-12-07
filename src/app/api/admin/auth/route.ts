@@ -9,6 +9,7 @@ import {
   revokeAdminSessionToken,
   validateAdminCredential,
 } from '../../../../lib/auth';
+import { checkRateLimit, getVerifiedClientIp } from '../../../../lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,26 +25,29 @@ export async function GET(request: NextRequest) {
 
 // POST: Log in with environment-configured Admin Master Key / Password
 export async function POST(request: NextRequest) {
+  const clientIp = getVerifiedClientIp(request);
+  if (!checkRateLimit(`admin_auth:${clientIp}`, 5, 15 * 60 * 1000)) {
+    return NextResponse.json(
+      { success: false, error: 'Too many login attempts. Please wait 15 minutes and try again.' },
+      { status: 429, headers: NO_STORE_HEADERS }
+    );
+  }
+
   try {
     const rawBody = await request.json().catch(() => ({}));
-    const key = rawBody.key || rawBody.password || rawBody.pin || '';
+    const key = typeof rawBody?.key === 'string'
+      ? rawBody.key
+      : typeof rawBody?.password === 'string'
+      ? rawBody.password
+      : typeof rawBody?.pin === 'string'
+      ? rawBody.pin
+      : '';
 
-    // If admin auth isn't configured in development, allow 'admin123' or configured passkey
     if (!isAdminAuthConfigured()) {
-      if (key === 'admin123' || key === 'pleadings2024' || key === 'pleadings') {
-        const sessionToken = createAdminSessionToken(ADMIN_SESSION_TTL_SECONDS);
-        if (sessionToken) {
-          const cookieStore = await cookies();
-          cookieStore.set(ADMIN_COOKIE_NAME, sessionToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            path: '/',
-            maxAge: ADMIN_SESSION_TTL_SECONDS,
-          });
-          return NextResponse.json({ success: true, message: 'Authenticated' }, { headers: NO_STORE_HEADERS });
-        }
-      }
+      return NextResponse.json(
+        { success: false, error: 'Administrative authentication is not configured.' },
+        { status: 503, headers: NO_STORE_HEADERS }
+      );
     }
 
     if (!validateAdminCredential(key)) {
@@ -65,7 +69,7 @@ export async function POST(request: NextRequest) {
     cookieStore.set(ADMIN_COOKIE_NAME, sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      sameSite: 'strict',
       path: '/',
       maxAge: ADMIN_SESSION_TTL_SECONDS,
     });
@@ -74,9 +78,9 @@ export async function POST(request: NextRequest) {
       { success: true, message: 'Authenticated successfully' },
       { headers: NO_STORE_HEADERS }
     );
-  } catch (err: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: err.message || 'Authentication service error.' },
+      { success: false, error: 'Authentication service error.' },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

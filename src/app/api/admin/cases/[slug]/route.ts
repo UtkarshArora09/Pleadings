@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { caseStore } from '../../../../../lib/caseStore.ts';
+import { isRequestAuthenticated } from '../../../../../lib/auth';
+import { parseAdminCasePayload } from '../../../../../lib/caseValidation';
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  if (!isRequestAuthenticated(request)) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized. Admin credentials required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const { slug } = await params;
     if (!slug) {
@@ -16,8 +25,9 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Case not found' }, { status: 404 });
     }
     return NextResponse.json({ success: true, data: c, case: c });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('Admin GET case failed:', error);
+    return NextResponse.json({ success: false, error: 'Failed to load case.' }, { status: 500 });
   }
 }
 
@@ -25,9 +35,21 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  if (!isRequestAuthenticated(request)) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized. Admin credentials required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const { slug } = await params;
-    const updates = await request.json();
+    const rawUpdates = await request.json().catch(() => null);
+    const updates = parseAdminCasePayload(rawUpdates);
+    if (!updates) {
+      return NextResponse.json({ success: false, error: 'Invalid case payload.' }, { status: 400 });
+    }
+
     const updated = await caseStore.saveCase({
       ...updates,
       s: slug,
@@ -46,15 +68,23 @@ export async function PUT(
     revalidatePath(`/case/${slug}`);
 
     return NextResponse.json({ success: true, data: updated, case: updated });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('Admin PUT case failed:', error);
+    return NextResponse.json({ success: false, error: 'Failed to update case.' }, { status: 500 });
   }
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  if (!isRequestAuthenticated(request)) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized. Admin credentials required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const { slug } = await params;
     if (!slug) {
@@ -72,7 +102,8 @@ export async function DELETE(
     revalidatePath('/api/cases');
     revalidatePath(`/case/${slug}`);
     return NextResponse.json({ success });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('Admin DELETE case failed:', error);
+    return NextResponse.json({ success: false, error: 'Failed to delete case.' }, { status: 500 });
   }
 }

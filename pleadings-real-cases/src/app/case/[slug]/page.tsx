@@ -5,6 +5,7 @@ import { estimateReadTime } from '../../../lib/readTime.ts';
 import { buildCaseShareCopy, buildSeoCaseDescription } from '../../../lib/shareCard.ts';
 import { buildWhatThisMeans } from '../../../lib/whatThisMeans.ts';
 import { getStaticSiteUrl } from '../../../lib/siteUrl.ts';
+import { safeJsonLd, sanitizeHttpUrl } from '../../../lib/caseValidation.ts';
 import CaseArticleClient from '../../../components/CaseArticleClient.tsx';
 
 export const revalidate = 300;
@@ -16,7 +17,7 @@ interface CasePageProps {
 export async function generateMetadata({ params }: CasePageProps) {
   const { slug } = await params;
   const c = await caseStore.getCaseBySlug(slug);
-  if (!c) {
+  if (!c || c.status !== 'published') {
     return {
       title: 'Case Not Found — Take by Pleadings',
       robots: { index: false, follow: false },
@@ -82,7 +83,7 @@ export default async function CasePage({ params }: CasePageProps) {
   const { slug } = await params;
   const c = await caseStore.getCaseBySlug(slug);
 
-  if (!c) {
+  if (!c || c.status !== 'published') {
     notFound();
   }
 
@@ -104,12 +105,10 @@ export default async function CasePage({ params }: CasePageProps) {
   const baseUrl = getStaticSiteUrl();
   const canonicalUrl = `${baseUrl}/case/${encodeURIComponent(c.s)}`;
 
-  const rawSrc = (c.src || '').trim();
-  const judgmentUrl = rawSrc
-    ? /^https?:\/\//i.test(rawSrc)
-      ? rawSrc
-      : `https://${rawSrc}`
-    : `https://indiankanoon.org/search/?formInput=${encodeURIComponent(`"${c.t}"`)}`;
+  const safeSrc = sanitizeHttpUrl(c.src, '');
+  const judgmentUrl =
+    safeSrc ||
+    `https://indiankanoon.org/search/?formInput=${encodeURIComponent(`"${c.t}"`)}`;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -192,7 +191,7 @@ export default async function CasePage({ params }: CasePageProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <CaseArticleClient
         caseRecord={c}
