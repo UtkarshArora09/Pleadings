@@ -6,11 +6,9 @@ export type LegalCategory =
   | 'Property'
   | 'Service Law'
   | 'Consumer Law'
-  | 'Commercial Law'
-  | 'Landmark Cases';
+  | 'Commercial Law';
 
 export const CATEGORIES: LegalCategory[] = [
-  'Landmark Cases',
   'Criminal Law',
   'Constitutional Law',
   'Civil Law',
@@ -20,6 +18,8 @@ export const CATEGORIES: LegalCategory[] = [
   'Consumer Law',
   'Commercial Law',
 ];
+
+export type LatestMode = '24h' | 'pinned' | 'excluded';
 
 export interface DeepSection {
   heading: string;
@@ -61,6 +61,9 @@ export interface CaseRecord {
 
   // Admin / Audit fields
   status?: 'draft' | 'published' | 'archived';
+  latest_mode?: LatestMode;
+  latest_added_at?: string;
+  latest_expires_at?: string;
   reviewed_by?: string | null;
   evidence?: Record<string, { quote: string; para?: string | null }[]> | null;
   report?: VerificationReport | null;

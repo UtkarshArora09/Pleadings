@@ -71,7 +71,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/browse', destination: '/explore', permanent: true },
-      { source: '/landmark-cases', destination: '/explore?cat=Landmark%20Cases', permanent: true },
+      { source: '/landmark-cases', destination: '/explore', permanent: true },
       { source: '/cases', destination: '/explore', permanent: true },
       { source: '/cases/:slug', destination: '/case/:slug', permanent: true },
       { source: '/bns', destination: '/explore', permanent: true },

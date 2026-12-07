@@ -45,16 +45,23 @@ export default function LatestClient({ cases, initialNowMs }: LatestClientProps)
             ? 'case'
             : 'cases'}
         </span>
-        <span>24h window</span>
+        <span>{lang === 'hi' ? 'चयनित व 24 घंटे' : 'Curated & 24h'}</span>
       </div>
 
       {activeLatest.length > 0 ? (
         <div className="list">
           {activeLatest.map((c) => {
             const expiryText = formatTimeRemaining24h(c, nowMs, lang);
+            const badgeText =
+              expiryText ||
+              (c.latest_mode === 'pinned'
+                ? lang === 'hi'
+                  ? 'नवीनतम में चयनित'
+                  : 'Curated in Latest'
+                : null);
             return (
               <div key={c.s}>
-                {expiryText && (
+                {badgeText && (
                   <div
                     style={{
                       display: 'inline-block',
@@ -69,7 +76,7 @@ export default function LatestClient({ cases, initialNowMs }: LatestClientProps)
                       marginTop: '12px',
                     }}
                   >
-                    {expiryText}
+                    {badgeText}
                   </div>
                 )}
                 <CaseCard caseRecord={c} />

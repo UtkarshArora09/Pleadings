@@ -5,12 +5,13 @@ import LatestCasesSection from '../components/LatestCasesSection.tsx';
 import SituationsSection from '../components/SituationsSection.tsx';
 import HomeLowerSections from '../components/HomeLowerSections.tsx';
 import HomeClient from './HomeClient.tsx';
+import { selectHomepageLatestCases } from '../lib/latest24h.ts';
 
 export const revalidate = 60;
 
 export default async function HomePage() {
   const cases = await caseStore.getPublishedSummaries();
-  const latest = [...cases].sort((a, b) => (b.y || 0) - (a.y || 0)).slice(0, 6);
+  const latest = selectHomepageLatestCases(cases);
 
   return (
     <div className="wrap">

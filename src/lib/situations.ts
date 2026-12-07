@@ -82,11 +82,6 @@ export interface CategoryCardMeta {
 
 export const CATEGORY_CARDS: CategoryCardMeta[] = [
   {
-    id: 'Landmark Cases',
-    tagline: 'Historic Constitution Bench & precedent-setting rulings',
-    taglineHi: 'ऐतिहासिक संविधान पीठ और मिसाल कायम करने वाले प्रमुख फैसले',
-  },
-  {
     id: 'Criminal Law',
     tagline: 'Bail, arrest, FIR safeguards & criminal liability',
     taglineHi: 'जमानत, गिरफ्तारी, एफआईआर नियम और आपराधिक दायित्व',

@@ -215,6 +215,14 @@ export function hydrateCase(row: any): CaseRecord {
       : undefined,
     catalog_blurb: parsedData.catalog_blurb || parsedData.catalogBlurb || summary,
     status: isArchived ? 'archived' : isPub ? 'published' : 'draft',
+    latest_mode:
+      parsedData.latest_mode === '24h' ||
+      parsedData.latest_mode === 'pinned' ||
+      parsedData.latest_mode === 'excluded'
+        ? parsedData.latest_mode
+        : undefined,
+    latest_added_at: typeof parsedData.latest_added_at === 'string' ? parsedData.latest_added_at : undefined,
+    latest_expires_at: typeof parsedData.latest_expires_at === 'string' ? parsedData.latest_expires_at : undefined,
     views: Number(row.views ?? parsedData.views ?? 0),
     reviewed_by: 'Pleadings Legal Team',
     evidence: parsedData.evidence || null,

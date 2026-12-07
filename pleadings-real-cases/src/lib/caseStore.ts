@@ -223,6 +223,17 @@ export const CaseStore = {
       timeline: record.timeline,
       catalog_blurb: record.catalog_blurb || record.sum || '',
       status: record.status || 'draft',
+      latest_mode: record.latest_mode,
+      latest_added_at:
+        record.latest_added_at ||
+        (record.latest_mode === '24h' || record.latest_mode === 'pinned'
+          ? new Date().toISOString()
+          : undefined),
+      latest_expires_at:
+        record.latest_expires_at ||
+        (record.latest_mode === '24h'
+          ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+          : undefined),
       reviewed_by: 'Pleadings Legal Team',
       evidence: record.evidence || null,
       report: record.report || null,
@@ -254,11 +265,34 @@ export const CaseStore = {
       existing.published_at ||
       (becamePublished ? new Date().toISOString() : undefined);
 
+    const nextLatestMode = updates.latest_mode !== undefined ? updates.latest_mode : existing.latest_mode;
+    let nextLatestAddedAt = updates.latest_added_at !== undefined ? updates.latest_added_at : existing.latest_added_at;
+    let nextLatestExpiresAt =
+      updates.latest_expires_at !== undefined ? updates.latest_expires_at : existing.latest_expires_at;
+
+    if (nextLatestMode === '24h') {
+      if (!nextLatestAddedAt) {
+        nextLatestAddedAt = new Date().toISOString();
+      }
+      if (!nextLatestExpiresAt) {
+        const addedMs = Date.parse(nextLatestAddedAt);
+        nextLatestExpiresAt = new Date((Number.isFinite(addedMs) ? addedMs : Date.now()) + 24 * 60 * 60 * 1000).toISOString();
+      }
+    } else if (nextLatestMode === 'pinned') {
+      if (!nextLatestAddedAt) nextLatestAddedAt = new Date().toISOString();
+      nextLatestExpiresAt = undefined;
+    } else if (nextLatestMode === 'excluded') {
+      nextLatestExpiresAt = undefined;
+    }
+
     const updated: CaseRecord = {
       ...existing,
       ...updates,
       s: existing.s, // slug remains stable
       published_at: resolvedPublishedAt,
+      latest_mode: nextLatestMode,
+      latest_added_at: nextLatestAddedAt,
+      latest_expires_at: nextLatestExpiresAt,
       reviewed_by: 'Pleadings Legal Team',
       updated_at: new Date().toISOString(),
     };

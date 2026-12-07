@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import type { CaseRecord, VerificationReport } from '../../lib/types';
+import type { CaseRecord, LatestMode, VerificationReport } from '../../lib/types';
 import { CATEGORIES } from '../../lib/types';
 import { buildWhatThisMeans } from '../../lib/whatThisMeans';
+import { isWithinLast24Hours, formatTimeRemaining24h, buildLatestWindowMeta, getCurrentTimestampMs } from '../../lib/latest24h';
 import { showToast } from '../../components/Toast';
 import CategoryArt from '../../components/CategoryArt';
 
@@ -19,6 +20,18 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
   // Filter & Search states
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Latest Section Manager states
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [showLatestWindow, setShowLatestWindow] = useState<boolean>(true);
+  const [latestTab, setLatestTab] = useState<'ACTIVE' | 'ALL_PUBLISHED'>('ACTIVE');
+  const [latestSearch, setLatestSearch] = useState('');
+  const [updatingLatestSlug, setUpdatingLatestSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Form states
   const [formData, setFormData] = useState<Partial<CaseRecord>>({
@@ -41,6 +54,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     what_this_means: { facts: '', question: '', decision: '', dailyLife: '' },
     x: [],
     status: 'draft',
+    latest_mode: '24h',
     img: '',
     img2: '',
     cap: '',
@@ -70,6 +84,67 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
   const publishedCases = safeCases.filter((c) => c.status === 'published').length;
   const draftCases = totalCases - publishedCases;
   const totalViews = safeCases.reduce((acc, c) => acc + (typeof c.views === 'number' ? c.views : 0), 0);
+  const activeLatestCases = safeCases.filter(
+    (c) => c.status === 'published' && isWithinLast24Hours(c, nowMs)
+  );
+  const activeLatest24hCount = activeLatestCases.filter((c) => c.latest_mode !== 'pinned').length;
+  const activeLatestPinnedCount = activeLatestCases.filter((c) => c.latest_mode === 'pinned').length;
+
+  async function handleUpdateLatestMode(c: CaseRecord, mode: LatestMode) {
+    setUpdatingLatestSlug(c.s);
+    const meta = buildLatestWindowMeta(mode, c.latest_added_at);
+    const nextAddedAt = meta.latest_added_at;
+    const nextExpiresAt = meta.latest_expires_at;
+
+    const optimistic: CaseRecord = {
+      ...c,
+      latest_mode: mode,
+      latest_added_at: nextAddedAt,
+      latest_expires_at: nextExpiresAt,
+    };
+
+    setCases((prev) => prev.filter(Boolean).map((item) => (item.s === c.s ? optimistic : item)));
+    if (selectedSlug === c.s) {
+      setFormData((prev) => ({
+        ...prev,
+        latest_mode: mode,
+        latest_added_at: nextAddedAt,
+        latest_expires_at: nextExpiresAt,
+      }));
+    }
+
+    try {
+      const res = await fetch(`/api/admin/cases/${encodeURIComponent(c.s)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...c,
+          latest_mode: mode,
+          latest_added_at: nextAddedAt,
+          latest_expires_at: nextExpiresAt,
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to update Latest section rule');
+      const updated: CaseRecord | undefined = json.data || json.case;
+      if (updated && updated.s) {
+        setCases((prev) => prev.filter(Boolean).map((item) => (item.s === updated.s ? updated : item)));
+      }
+      setNowMs(getCurrentTimestampMs());
+      showToast(
+        mode === '24h'
+          ? `"${c.t}" set in Latest (auto-disappears in 24h)`
+          : mode === 'pinned'
+          ? `"${c.t}" pinned in Latest section`
+          : `"${c.t}" removed from Latest section`
+      );
+    } catch (err: any) {
+      setCases((prev) => prev.filter(Boolean).map((item) => (item.s === c.s ? c : item)));
+      alert(err.message || 'Could not update Latest status');
+    } finally {
+      setUpdatingLatestSlug(null);
+    }
+  }
 
   async function refreshCases() {
     setIsRefreshing(true);
@@ -231,6 +306,7 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
       what_this_means: { facts: '', question: '', decision: '', dailyLife: '' },
       x: [],
       status: 'draft',
+      latest_mode: '24h',
       img: '',
       img2: '',
       cap: '',
@@ -342,8 +418,22 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
     const hasWtm = Boolean(
       cleanedWtm.facts || cleanedWtm.question || cleanedWtm.decision || cleanedWtm.dailyLife
     );
+    const nextMode = formData.latest_mode || (selectedSlug ? undefined : '24h');
+    const shouldRefresh24h =
+      nextMode === '24h' && (!formData.latest_expires_at || !selectedSlug);
+    const meta = shouldRefresh24h
+      ? buildLatestWindowMeta('24h', formData.latest_added_at)
+      : {
+          latest_mode: nextMode,
+          latest_added_at: formData.latest_added_at,
+          latest_expires_at: formData.latest_expires_at,
+        };
+
     const payload: Partial<CaseRecord> = {
       ...formData,
+      latest_mode: meta.latest_mode,
+      latest_added_at: meta.latest_added_at,
+      latest_expires_at: meta.latest_expires_at,
       what_this_means: hasWtm ? cleanedWtm : undefined,
       status: overrideStatus || formData.status || 'draft',
       reviewed_by: 'Pleadings Legal Team',
@@ -489,6 +579,259 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
           <span className="adm-stat-label">Drafts in Editorial Review</span>
           <span className="adm-stat-val" style={{ color: '#fbbf24' }}>{draftCases}</span>
         </div>
+        <div
+          className="adm-stat-card"
+          style={{ borderColor: 'rgba(229, 9, 20, 0.35)', cursor: 'pointer' }}
+          onClick={() => {
+            setShowLatestWindow(true);
+            const el = document.getElementById('latest-manager-window');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          }}
+          title="Jump to Latest Section Manager"
+        >
+          <span className="adm-stat-label" style={{ color: '#f87171' }}>Active in Latest</span>
+          <span className="adm-stat-val" style={{ color: '#ffffff' }}>{activeLatestCases.length}</span>
+          <span style={{ fontSize: '11px', color: '#a9a49a', marginTop: '2px', display: 'block' }}>
+            {activeLatest24hCount} (24h timer) · {activeLatestPinnedCount} pinned
+          </span>
+        </div>
+      </div>
+
+      {/* 1B. Latest Section Manager Window (Admin 24h Auto-Disappear & Pin Curation) */}
+      <div id="latest-manager-window" className="adm-panel" style={{ borderColor: 'rgba(229, 9, 20, 0.3)' }}>
+        <div className="adm-panel-header" style={{ marginBottom: showLatestWindow ? '18px' : 0 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+                ⏱️ Latest Section Window ({activeLatestCases.length} live)
+              </h2>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontFamily: 'ui-monospace, monospace',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  backgroundColor: 'rgba(229, 9, 20, 0.15)',
+                  color: '#fca5a5',
+                  border: '1px solid rgba(229, 9, 20, 0.35)',
+                }}
+              >
+                24H AUTO-DISAPPEAR &amp; PIN CONTROL
+              </span>
+            </div>
+            <p className="adm-help" style={{ margin: '4px 0 0 0' }}>
+              Choose which published cases appear in the public <strong>Latest</strong> section. Cases set to <strong>24h Timer</strong> automatically disappear after 24 hours; <strong>Pinned</strong> cases stay until you remove them.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowLatestWindow((prev) => !prev)}
+            className="adm-btn-secondary"
+            style={{ fontSize: '11px', flexShrink: 0 }}
+          >
+            {showLatestWindow ? 'Hide Window ▲' : 'Open Window ▼'}
+          </button>
+        </div>
+
+        {showLatestWindow && (
+          <div>
+            <div className="adm-filter-bar" style={{ marginBottom: '14px' }}>
+              <div className="adm-filter-tabs">
+                <button
+                  type="button"
+                  onClick={() => setLatestTab('ACTIVE')}
+                  className={`adm-filter-tab ${latestTab === 'ACTIVE' ? 'active' : ''}`}
+                >
+                  Currently in Latest ({activeLatestCases.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLatestTab('ALL_PUBLISHED')}
+                  className={`adm-filter-tab ${latestTab === 'ALL_PUBLISHED' ? 'active' : ''}`}
+                >
+                  Pick Any Published Case ({publishedCases})
+                </button>
+              </div>
+
+              <div className="adm-search-input">
+                <input
+                  type="text"
+                  value={latestSearch}
+                  onChange={(e) => setLatestSearch(e.target.value)}
+                  placeholder="Filter cases for Latest window..."
+                  style={{ fontSize: '12px' }}
+                />
+              </div>
+            </div>
+
+            {(() => {
+              const lq = latestSearch.toLowerCase().trim();
+              const pool = (latestTab === 'ACTIVE'
+                ? activeLatestCases
+                : safeCases.filter((c) => c.status === 'published')
+              ).filter((c) => {
+                if (!lq) return true;
+                return (
+                  (c.t && c.t.toLowerCase().includes(lq)) ||
+                  (c.c && c.c.toLowerCase().includes(lq)) ||
+                  String(c.y).includes(lq)
+                );
+              });
+
+              if (pool.length === 0) {
+                return (
+                  <div
+                    style={{
+                      padding: '24px 16px',
+                      textAlign: 'center',
+                      border: '1px dashed rgba(255,255,255,0.12)',
+                      borderRadius: '6px',
+                      color: '#a9a49a',
+                      fontSize: '13px',
+                    }}
+                  >
+                    {latestTab === 'ACTIVE' ? (
+                      <>
+                        No cases are currently in the <strong>Latest</strong> section. Switch to{' '}
+                        <button
+                          type="button"
+                          onClick={() => setLatestTab('ALL_PUBLISHED')}
+                          style={{ color: '#D4AF37', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                        >
+                          Pick Any Published Case
+                        </button>{' '}
+                        to add a case for 24h or pin it.
+                      </>
+                    ) : (
+                      'No published cases match your search.'
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto', paddingRight: '4px' }}>
+                  {pool.map((item) => {
+                    const isActiveLatest = isWithinLast24Hours(item, nowMs);
+                    const isPinned = item.latest_mode === 'pinned';
+                    const timeLeft = formatTimeRemaining24h(item, nowMs, 'en');
+                    const isBusy = updatingLatestSlug === item.s;
+
+                    return (
+                      <div
+                        key={item.s}
+                        className="adm-case-card"
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          padding: '12px 14px',
+                        }}
+                      >
+                        <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                            <span style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', color: '#D4AF37', fontWeight: 700 }}>
+                              {item.c} · {item.y}
+                            </span>
+                            {isActiveLatest ? (
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  fontFamily: 'ui-monospace, monospace',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  backgroundColor: isPinned ? 'rgba(212, 175, 55, 0.16)' : 'rgba(16, 185, 129, 0.16)',
+                                  color: isPinned ? '#D4AF37' : '#34d399',
+                                  border: `1px solid ${isPinned ? 'rgba(212, 175, 55, 0.4)' : 'rgba(16, 185, 129, 0.35)'}`,
+                                }}
+                              >
+                                {isPinned ? '📌 PINNED IN LATEST' : `⏱️ 24H · ${timeLeft || 'Active'}`}
+                              </span>
+                            ) : (
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  fontFamily: 'ui-monospace, monospace',
+                                  color: '#8c887e',
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  border: '1px solid rgba(255,255,255,0.1)',
+                                }}
+                              >
+                                Not in Latest
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {item.t}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleUpdateLatestMode(item, '24h')}
+                            className="adm-btn-secondary"
+                            style={{
+                              padding: '6px 10px',
+                              fontSize: '11px',
+                              borderColor: isActiveLatest && !isPinned ? '#34d399' : undefined,
+                              color: isActiveLatest && !isPinned ? '#34d399' : undefined,
+                            }}
+                            title="Show in Latest now and auto-disappear after 24 hours"
+                          >
+                            {isBusy ? 'Saving…' : isActiveLatest && !isPinned ? '↻ Reset 24h' : '⏱️ + Latest (24h)'}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBusy || isPinned}
+                            onClick={() => handleUpdateLatestMode(item, 'pinned')}
+                            className="adm-btn-secondary"
+                            style={{
+                              padding: '6px 10px',
+                              fontSize: '11px',
+                              borderColor: isPinned ? '#D4AF37' : undefined,
+                              color: isPinned ? '#D4AF37' : undefined,
+                              opacity: isPinned ? 0.85 : 1,
+                            }}
+                            title="Keep in Latest permanently until you remove it"
+                          >
+                            {isPinned ? '✓ Pinned' : '📌 Pin'}
+                          </button>
+
+                          {isActiveLatest && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleUpdateLatestMode(item, 'excluded')}
+                              className="adm-btn-secondary"
+                              style={{
+                                padding: '6px 10px',
+                                fontSize: '11px',
+                                borderColor: 'rgba(239, 68, 68, 0.35)',
+                                color: '#f87171',
+                              }}
+                              title="Remove from Latest immediately"
+                            >
+                              ✕ Remove
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
       {/* 2. PDF Judgment Dropzone */}
@@ -671,6 +1014,28 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
               onChange={(e) => setFormData({ ...formData, o: e.target.value })}
               placeholder="e.g. Right to privacy held fundamental under Article 21"
             />
+          </div>
+
+          <div className="adm-form-group">
+            <label className="adm-label">Latest Section Rule (Admin Control)</label>
+            <select
+              value={formData.latest_mode || ''}
+              onChange={(e) => {
+                const nextMode = (e.target.value || undefined) as LatestMode | undefined;
+                setFormData((prev) => ({
+                  ...prev,
+                  ...buildLatestWindowMeta(nextMode, prev.latest_added_at),
+                }));
+              }}
+            >
+              <option value="24h">⏱️ Show in Latest (Auto-disappears in 24 hours)</option>
+              <option value="pinned">📌 Pin in Latest (Stays until Admin removes)</option>
+              <option value="excluded">✕ Do not show in Latest</option>
+              <option value="">Auto / Legacy default</option>
+            </select>
+            <span className="adm-help">
+              Controls whether this case appears in the <strong>Latest</strong> tab and how long before it auto-disappears.
+            </span>
           </div>
 
           <div className="adm-grid-2">
@@ -1254,6 +1619,22 @@ export default function AdminStudioClient({ initialCases }: AdminStudioClientPro
                       <span className={`adm-pill ${isPub ? 'adm-pill-pub' : 'adm-pill-draft'}`}>
                         {isPub ? 'PUBLISHED' : 'DRAFT'}
                       </span>
+                      {isPub && isWithinLast24Hours(c, nowMs) && (
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontFamily: 'ui-monospace, monospace',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            backgroundColor: c.latest_mode === 'pinned' ? 'rgba(212, 175, 55, 0.14)' : 'rgba(229, 9, 20, 0.14)',
+                            color: c.latest_mode === 'pinned' ? '#D4AF37' : '#fca5a5',
+                            border: `1px solid ${c.latest_mode === 'pinned' ? 'rgba(212, 175, 55, 0.35)' : 'rgba(229, 9, 20, 0.3)'}`,
+                          }}
+                        >
+                          {c.latest_mode === 'pinned' ? '📌 IN LATEST' : `⏱️ LATEST (${formatTimeRemaining24h(c, nowMs, 'en') || '24h'})`}
+                        </span>
+                      )}
                       {c.b && (
                         <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', fontFamily: 'ui-monospace, monospace' }}>
                           · {c.b}

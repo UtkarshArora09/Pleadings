@@ -1,7 +1,6 @@
 import type { SiteLang } from '../components/LanguageContext';
 
 export const CATEGORY_HI: Record<string, string> = {
-  'Landmark Cases': 'प्रमुख ऐतिहासिक मामले',
   'Criminal Law': 'आपराधिक कानून',
   'Constitutional Law': 'संवैधानिक कानून',
   'Civil Law': 'दीवानी कानून',
@@ -25,13 +24,13 @@ export const UI_COPY = {
     navSaved: 'Saved',
     navContribute: 'Contribute',
     navAbout: 'About',
-    latest24Kick: 'Last 24 hours',
-    latest24Title: 'Latest uploads',
+    latest24Kick: 'Curated & 24h window',
+    latest24Title: 'Latest updates',
     latest24Lead:
-      'Newly uploaded judgments from the last 24 hours. Each case stays here for 24 hours before automatically expiring from this feed.',
-    latest24EmptyTitle: 'No cases uploaded in the last 24 hours',
+      'Selected recent judgments and breaking updates. Time-limited 24h cases automatically disappear after 24 hours.',
+    latest24EmptyTitle: 'No cases in Latest right now',
     latest24EmptyBody:
-      'Freshly uploaded judgments appear here for 24 hours. Browse all landmark rulings in the main library.',
+      'Editorial Latest picks and 24-hour breaking cases appear here. Browse all judgments in the main library.',
     heroKick: 'The Indian legal case library',
     heroTitle: 'Indian law, made clear.',
     heroLead:
@@ -100,13 +99,13 @@ export const UI_COPY = {
     navSaved: 'सेव केस',
     navContribute: 'योगदान',
     navAbout: 'परिचय',
-    latest24Kick: 'पिछले 24 घंटे',
-    latest24Title: 'नवीनतम अपलोड (24 घंटे)',
+    latest24Kick: 'चयनित व 24 घंटे',
+    latest24Title: 'नवीनतम मामले',
     latest24Lead:
-      'पिछले 24 घंटों में अपलोड किए गए नए मामले। हर नया केस 24 घंटे पूरा होने पर यहाँ से स्वतः हट जाता है।',
-    latest24EmptyTitle: 'पिछले 24 घंटों में कोई नया केस अपलोड नहीं हुआ',
+      'संपादकीय टीम द्वारा चुने गए नवीनतम फैसले। 24 घंटे की समय-सीमा वाले मामले 24 घंटे बाद स्वतः हट जाते हैं।',
+    latest24EmptyTitle: 'फिलहाल नवीनतम अनुभाग में कोई केस नहीं है',
     latest24EmptyBody:
-      'नए अपलोड किए गए मामले यहाँ 24 घंटे तक दिखते हैं। पूरी लाइब्रेरी में सभी प्रमुख फैसले देखें।',
+      'चयनित और 24 घंटे के नवीनतम मामले यहाँ दिखाई देते हैं। सभी प्रमुख निर्णय मुख्य लाइब्रेरी में देखें।',
     heroKick: 'भारतीय कानूनी मामलों की लाइब्रेरी',
     heroTitle: 'सरल शब्दों में भारतीय कानून।',
     heroLead:
