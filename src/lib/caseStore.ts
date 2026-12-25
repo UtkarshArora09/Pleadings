@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache';
 import type { CaseRecord } from './types.ts';
 import { INITIAL_CASES } from './initialCases.ts';
 import { toCaseSummary } from './readTime.ts';
+import { getIndianKanoonCaseByTid, parseIndianKanoonSlug } from './indianKanoon.ts';
 import {
   isSupabaseConfigured,
   fetchCasesFromSupabase,
@@ -113,6 +114,11 @@ export const CaseStore = {
   async getBySlug(slug: string, publishedOnly = false, bypassCache = false): Promise<CaseRecord | null> {
     const normalized = slug.trim().toLowerCase();
     if (!normalized || deletedSlugsMemory.has(normalized)) return null;
+
+    const ikTid = parseIndianKanoonSlug(normalized);
+    if (ikTid) {
+      return getIndianKanoonCaseByTid(ikTid);
+    }
 
     if (!bypassCache && hasSyncedRemote && Date.now() - lastSyncedAt < MEMORY_FRESH_TTL_MS) {
       const memHit = inMemoryStore.find(
@@ -361,6 +367,7 @@ export const CaseStore = {
 
   async recordView(slug: string): Promise<number> {
     const normalized = slug.trim().toLowerCase();
+    if (parseIndianKanoonSlug(normalized)) return 0;
     let currentViews = 0;
 
     const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized);
@@ -386,6 +393,7 @@ export const CaseStore = {
 
   async getViews(slug: string): Promise<number> {
     const normalized = slug.trim().toLowerCase();
+    if (parseIndianKanoonSlug(normalized)) return 0;
     const found = inMemoryStore.find((c) => c.s.toLowerCase() === normalized);
     if (found && typeof found.views === 'number') return found.views;
 

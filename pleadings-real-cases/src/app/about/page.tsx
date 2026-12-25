@@ -1,4 +1,5 @@
 import React from 'react';
+import IndianKanoonBadge from '../../components/IndianKanoonBadge';
 
 export const metadata = {
   title: 'About Take by Pleadings — Indian law, made clear.',
@@ -34,6 +35,14 @@ export default function AboutPage() {
         <p>• <strong>Plain words, always.</strong> If a school student can&apos;t follow it, we rewrite it.</p>
         <p>• <strong>The source, every time.</strong> Every case links to the original judgment.</p>
         <p>• <strong>Explanation, not advice.</strong> We help you understand. For your own situation, speak to a lawyer.</p>
+
+        <h2>Data Sources &amp; Attribution</h2>
+        <p>
+          When you search for a judgment that is not yet in our curated library, Take by Pleadings retrieves the official text on demand from the Indian Kanoon archive and reformats it into our plain-language structure for easier reading.
+        </p>
+        <div style={{ margin: '14px 0 22px' }}>
+          <IndianKanoonBadge label="Archive search & full-text judgment retrieval powered by" />
+        </div>
 
         <div className="note">
           Have feedback on a case, or a landmark judgment you want covered? Contact the Take by Pleadings Legal Team or contribute a case.

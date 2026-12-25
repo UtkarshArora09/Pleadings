@@ -1661,5 +1661,21 @@ dl.gl dt {
   margin: 28px 0;
 }
 
+/* Official Indian Kanoon responsive attribution logos */
+.ik-logo-desktop {
+  display: block;
+}
+.ik-logo-mobile {
+  display: none;
+}
+@media (max-width: 640px) {
+  .ik-logo-desktop {
+    display: none;
+  }
+  .ik-logo-mobile {
+    display: block;
+  }
+}
+
 
 

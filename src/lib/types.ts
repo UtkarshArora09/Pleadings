@@ -58,6 +58,7 @@ export interface CaseRecord {
   timeline?: { year: number; event: string }[]; // Chronological evolution milestones
   views?: number;             // Reader views count
   read_time?: number;         // Precomputed read time in minutes for slim summaries
+  source_provider?: 'pleadings' | 'indiankanoon'; // Origin for attribution & fallback resolution
 
   // Admin / Audit fields
   status?: 'draft' | 'published' | 'archived';

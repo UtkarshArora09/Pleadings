@@ -9,6 +9,7 @@ import { EVERYDAY_TOPICS, matchesSituationTopic, matchesSmartQuery } from '../..
 import { useLanguage } from '../../components/LanguageContext';
 import { UI_COPY, translateCategory } from '../../lib/hindiDictionary';
 import CaseCard from '../../components/CaseCard.tsx';
+import IndianKanoonBadge from '../../components/IndianKanoonBadge.tsx';
 
 interface ExploreClientProps {
   cases: CaseRecord[];
@@ -29,6 +30,34 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
   const [sortBy, setSortBy] = useState<'latest' | 'oldest' | 'priority'>('latest');
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [visibleCount, setVisibleCount] = useState(6);
+  const [ikResults, setIkResults] = useState<CaseRecord[]>([]);
+  const [ikLoading, setIkLoading] = useState(false);
+  const [ikError, setIkError] = useState<string | null>(null);
+  const [ikSearchedQuery, setIkSearchedQuery] = useState('');
+
+  async function searchIndianKanoonFallback(explicitQuery?: string) {
+    const clean = (explicitQuery ?? query).trim();
+    if (clean.length < 3) {
+      setIkError('Enter at least 3 characters to search Indian Kanoon.');
+      return;
+    }
+    setIkLoading(true);
+    setIkError(null);
+    setIkSearchedQuery(clean);
+    try {
+      const res = await fetch(`/api/indiankanoon/search?q=${encodeURIComponent(clean)}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Could not fetch Indian Kanoon results.');
+      }
+      setIkResults(Array.isArray(json.results) ? json.results : []);
+    } catch (err: any) {
+      setIkError(err?.message || 'Indian Kanoon search failed.');
+      setIkResults([]);
+    } finally {
+      setIkLoading(false);
+    }
+  }
 
   const years = useMemo(() => {
     const set = new Set<number>();
@@ -71,6 +100,9 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
     setSelectedYear('');
     setSortBy('latest');
     setVisibleCount(6);
+    setIkResults([]);
+    setIkError(null);
+    setIkSearchedQuery('');
   }
 
   const hasFilters = Boolean(query || selectedCat || selectedTopic || selectedYear || sortBy !== 'latest');
@@ -99,6 +131,17 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
             onChange={(e) => {
               setQuery(e.target.value);
               setVisibleCount(6);
+              if (ikSearchedQuery && e.target.value.trim() !== ikSearchedQuery) {
+                setIkResults([]);
+                setIkError(null);
+                setIkSearchedQuery('');
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && filtered.length === 0 && query.trim().length >= 3) {
+                e.preventDefault();
+                void searchIndianKanoonFallback(query);
+              }
             }}
             autoComplete="off"
             style={{ border: 'none', outline: 'none', width: '100%', font: 'inherit' }}
@@ -182,6 +225,20 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
               </button>
             </div>
           )}
+          {query.trim().length >= 3 && (
+            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--line)' }}>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={ikLoading}
+                onClick={() => void searchIndianKanoonFallback(query)}
+              >
+                {ikLoading
+                  ? 'Searching Indian Kanoon…'
+                  : `Didn’t find it? Search Indian Kanoon archives for “${query.trim()}” →`}
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <div className="empty">
@@ -192,21 +249,58 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
                 : 'No case available in this category'
               : lang === 'hi'
               ? 'कोई मामला नहीं मिला'
-              : 'No cases found'}
+              : 'No cases found in library'}
           </h3>
           <p>
             {selectedCat
               ? lang === 'hi'
                 ? 'इस श्रेणी में अभी तक कोई केस अपलोड नहीं किया गया है।'
                 : 'No cases have been uploaded in this category yet.'
+              : query.trim().length >= 3
+              ? 'You can fetch this judgment directly from Indian Kanoon and read it in Take by Pleadings style.'
               : lang === 'hi'
               ? 'कृपया खोज साफ़ करें या दूसरी श्रेणी चुनें।'
               : 'Try clearing your search or choosing a different category.'}
           </p>
-          <button type="button" className="btn" onClick={handleClear}>
-            {lang === 'hi' ? 'सभी केस देखें' : 'Reset filters'}
-          </button>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            {query.trim().length >= 3 && !selectedCat && (
+              <button
+                type="button"
+                className="btn"
+                disabled={ikLoading}
+                onClick={() => void searchIndianKanoonFallback(query)}
+              >
+                {ikLoading ? 'Searching Indian Kanoon…' : `Search Indian Kanoon for “${query.trim()}”`}
+              </button>
+            )}
+            <button type="button" className="btn ghost" onClick={handleClear}>
+              {lang === 'hi' ? 'सभी केस देखें' : 'Reset filters'}
+            </button>
+          </div>
         </div>
+      )}
+
+      {ikError && (
+        <div style={{ marginTop: '16px', padding: '12px 14px', border: '1px solid var(--line)', borderRadius: '8px', color: 'var(--acc)', fontSize: '13.5px' }}>
+          {ikError}
+        </div>
+      )}
+
+      {ikSearchedQuery && !ikLoading && !ikError && (
+        <section style={{ marginTop: '24px' }} aria-label="Indian Kanoon fallback results">
+          <IndianKanoonBadge label={`Indian Kanoon archive results for “${ikSearchedQuery}”`} />
+          {ikResults.length > 0 ? (
+            <div className="list" style={{ marginTop: '10px' }}>
+              {ikResults.map((c) => (
+                <CaseCard key={c.s} caseRecord={c} />
+              ))}
+            </div>
+          ) : (
+            <p style={{ marginTop: '12px', color: 'var(--mute)', fontSize: '14px' }}>
+              No matching judgments found on Indian Kanoon for &ldquo;{ikSearchedQuery}&rdquo;.
+            </p>
+          )}
+        </section>
       )}
 
       {/* Complete A-Z Landmark Cases Index (Direct internal links for readers & search crawlers) */}

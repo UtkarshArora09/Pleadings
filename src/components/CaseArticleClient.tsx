@@ -12,6 +12,7 @@ import CaseReaderClient from '../app/case/[slug]/CaseReaderClient';
 import { useLanguage } from './LanguageContext';
 import { UI_COPY, translateCategory } from '../lib/hindiDictionary';
 import { useTranslatedCase } from '../lib/useTranslatedCase';
+import IndianKanoonBadge from './IndianKanoonBadge';
 
 interface CaseArticleClientProps {
   caseRecord: CaseRecord;
@@ -29,6 +30,10 @@ export default function CaseArticleClient({
   const { lang } = useLanguage();
   const ui = UI_COPY[lang];
   const translated = useTranslatedCase(caseRecord, lang);
+  const courtLabel =
+    caseRecord.b && !/^supreme court of india$/i.test(caseRecord.b.trim())
+      ? caseRecord.b
+      : ui.supremeCourt;
 
   return (
     <div className="wrap">
@@ -36,6 +41,12 @@ export default function CaseArticleClient({
         <article className="cs">
           {/* Header Action Bar */}
           <CaseReaderClient caseRecord={caseRecord} />
+
+          {caseRecord.source_provider === 'indiankanoon' && (
+            <div style={{ margin: '10px 0 14px' }}>
+              <IndianKanoonBadge compact label="Fetched via Indian Kanoon API & formatted in Take by Pleadings style" />
+            </div>
+          )}
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div className="cat">{translateCategory(caseRecord.c, lang)}</div>
@@ -58,7 +69,7 @@ export default function CaseArticleClient({
 
           <h1>{translated.t}</h1>
           <p className="by">
-            {ui.supremeCourt} · {caseRecord.d || caseRecord.y} · {readTime} {ui.minRead}
+            {courtLabel} · {caseRecord.d || caseRecord.y} · {readTime} {ui.minRead}
           </p>
           {caseRecord.n && <p className="by" style={{ marginTop: '2px' }}>{caseRecord.n}</p>}
           {translated.o && <span className="verdict">{translated.o}</span>}
@@ -122,7 +133,7 @@ export default function CaseArticleClient({
             <h2>{ui.atAGlance}</h2>
             <dl className="gl">
               <dt>{ui.court}</dt>
-              <dd>{ui.supremeCourt}</dd>
+              <dd>{courtLabel}</dd>
               <dt>{ui.judgmentDate}</dt>
               <dd>{caseRecord.d || String(caseRecord.y)}</dd>
               {translated.b && (
@@ -146,7 +157,7 @@ export default function CaseArticleClient({
               <dt>{ui.topic}</dt>
               <dd>{translateCategory(caseRecord.c, lang)}</dd>
               <dt>{ui.reviewedBy}</dt>
-              <dd>Pleadings Legal Team</dd>
+              <dd>{caseRecord.reviewed_by || 'Take by Pleadings Legal Team'}</dd>
             </dl>
           </div>
 

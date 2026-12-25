@@ -20,6 +20,11 @@ export default function CaseCard({ caseRecord }: CaseCardProps) {
   const readTime = estimateReadTime(caseRecord);
   const snippet = lang === 'hi' ? translated.sum : (caseRecord.catalog_blurb || caseRecord.sum);
 
+  const courtLabel =
+    caseRecord.b && !/^supreme court of india$/i.test(caseRecord.b.trim())
+      ? caseRecord.b
+      : ui.supremeCourt;
+
   return (
     <Link className="card" href={`/case/${caseRecord.s}`}>
       <div>
@@ -27,7 +32,7 @@ export default function CaseCard({ caseRecord }: CaseCardProps) {
         <h3>{translated.t}</h3>
         <p>{snippet}</p>
         <div className="meta">
-          {ui.supremeCourt} · {caseRecord.y} · {readTime} {ui.minRead}
+          {courtLabel} · {caseRecord.y} · {readTime} {ui.minRead}
         </div>
       </div>
       <div className="th">

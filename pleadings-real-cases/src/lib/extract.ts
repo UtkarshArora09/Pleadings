@@ -384,12 +384,10 @@ function fallbackHeuristicExtract(text: string): any {
   };
 }
 
-export async function extractCaseFromPdfBuffer(pdfBuffer: Buffer, fileName = 'judgment.pdf') {
-  const extracted = extractTextFromPdfBuffer(pdfBuffer);
-  const text = extracted.text;
-
-  if (text.trim().length < 100) {
-    throw new Error('Could not read readable text from this PDF.');
+export async function extractCaseFromText(rawText: string) {
+  const text = (rawText || '').trim();
+  if (text.length < 100) {
+    throw new Error('Could not read sufficient judgment text.');
   }
 
   const rawAiResult = await callAI(text);
@@ -401,4 +399,9 @@ export async function extractCaseFromPdfBuffer(pdfBuffer: Buffer, fileName = 'ju
     report: verified.report,
     textSummary: text.slice(0, 2000),
   };
+}
+
+export async function extractCaseFromPdfBuffer(pdfBuffer: Buffer, fileName = 'judgment.pdf') {
+  const extracted = extractTextFromPdfBuffer(pdfBuffer);
+  return extractCaseFromText(extracted.text);
 }
