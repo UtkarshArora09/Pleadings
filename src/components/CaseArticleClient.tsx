@@ -31,9 +31,10 @@ export default function CaseArticleClient({
   const ui = UI_COPY[lang];
   const translated = useTranslatedCase(caseRecord, lang);
   const courtLabel =
-    caseRecord.b && !/^supreme court of india$/i.test(caseRecord.b.trim())
+    caseRecord.court ||
+    (caseRecord.b && !/^supreme court of india$/i.test(caseRecord.b.trim())
       ? caseRecord.b
-      : ui.supremeCourt;
+      : ui.supremeCourt);
 
   return (
     <div className="wrap">
@@ -41,12 +42,6 @@ export default function CaseArticleClient({
         <article className="cs">
           {/* Header Action Bar */}
           <CaseReaderClient caseRecord={caseRecord} />
-
-          {caseRecord.source_provider === 'indiankanoon' && (
-            <div style={{ margin: '10px 0 14px' }}>
-              <IndianKanoonBadge compact label="Fetched via Indian Kanoon API & formatted in Take by Pleadings style" />
-            </div>
-          )}
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div className="cat">{translateCategory(caseRecord.c, lang)}</div>
@@ -84,12 +79,14 @@ export default function CaseArticleClient({
             )}
           </div>
 
-          {/* 60 Seconds Summary */}
-          <div className="sixty">
-            <div className="t">{ui.quickCase}</div>
-            <h2>{ui.caseIn60}</h2>
-            <p className="intro">{translated.sum}</p>
-          </div>
+          {/* 60 Seconds Summary (curated library cases only) */}
+          {caseRecord.source_provider !== 'indiankanoon' && (
+            <div className="sixty">
+              <div className="t">{ui.quickCase}</div>
+              <h2>{ui.caseIn60}</h2>
+              <p className="intro">{translated.sum}</p>
+            </div>
+          )}
 
           {/* 01 Dispute */}
           <div className="qs">
@@ -183,12 +180,17 @@ export default function CaseArticleClient({
           )}
 
           {/* Read Original Judgment Box */}
-          <div className="src">
+          <div className="src" style={{ position: 'relative' }}>
             <h2>{ui.readOriginalTitle}</h2>
             <p>{ui.readOriginalBody}</p>
-            <a className="btn" href={judgmentUrl} target="_blank" rel="noopener noreferrer">
-              {ui.openOriginalBtn}
-            </a>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+              <a className="btn" href={judgmentUrl} target="_blank" rel="noopener noreferrer">
+                {ui.openOriginalBtn}
+              </a>
+              {caseRecord.source_provider === 'indiankanoon' && (
+                <IndianKanoonBadge cornerSmall />
+              )}
+            </div>
           </div>
 
           {/* Editorial Feedback & CTA Bar */}
@@ -200,17 +202,17 @@ export default function CaseArticleClient({
               justifyContent: 'space-between',
               gap: '14px',
               padding: '20px',
-              background: 'var(--soft)',
+              background: 'var(--card)',
               border: '1px solid var(--line)',
-              borderRadius: '4px',
+              borderRadius: '8px',
               margin: '0 0 24px 0',
             }}
           >
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--mute)', marginBottom: '4px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--acc)', marginBottom: '4px' }}>
                 {ui.verifiedByTeam}
               </div>
-              <p style={{ margin: 0, fontSize: '14px', color: '#33332f' }}>
+              <p style={{ margin: 0, fontSize: '14px', color: '#2E3847' }}>
                 {ui.spotDiscrepancy}
               </p>
             </div>

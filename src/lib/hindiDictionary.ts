@@ -39,7 +39,7 @@ export const UI_COPY = {
     exploreCases: 'Explore cases',
     howWeWork: 'How we work',
     featuredCase: 'Featured case',
-    readTheCase: 'Read the case',
+    readTheCase: 'Read explanation',
     minRead: 'min read',
     exploreBySituation: 'Explore by situation',
     exploreBySituationLead:

@@ -76,10 +76,10 @@ export function ReportErrorButton({ caseSlug, caseTitle }: ReportErrorButtonProp
           alignItems: 'center',
           gap: '7px',
           padding: '9px 15px',
-          borderRadius: '4px',
+          borderRadius: '6px',
           border: '1px solid var(--line)',
-          background: '#fff',
-          color: 'var(--mute)',
+          background: 'var(--card)',
+          color: 'var(--ink)',
           fontSize: '13.5px',
           fontWeight: 500,
           cursor: 'pointer',
@@ -101,7 +101,7 @@ export function ReportErrorButton({ caseSlug, caseTitle }: ReportErrorButtonProp
             position: 'fixed',
             inset: 0,
             zIndex: 80,
-            background: 'rgba(13, 13, 13, 0.55)',
+            background: 'rgba(19, 34, 56, 0.55)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -112,13 +112,12 @@ export function ReportErrorButton({ caseSlug, caseTitle }: ReportErrorButtonProp
             style={{
               width: '100%',
               maxWidth: '460px',
-              background: '#ffffff',
+              background: 'var(--card)',
               color: 'var(--ink)',
               border: '1px solid var(--line)',
-              borderTop: '3px solid var(--acc)',
-              borderRadius: '6px',
+              borderRadius: '10px',
               padding: '24px',
-              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)',
+              boxShadow: '0 20px 50px rgba(15, 27, 45, 0.25)',
             }}
           >
             <div
@@ -173,7 +172,7 @@ export function ReportErrorButton({ caseSlug, caseTitle }: ReportErrorButtonProp
                   />
                 </div>
 
-                <p style={{ margin: 0, fontSize: '14px', color: '#33332f', lineHeight: 1.55 }}>
+                <p style={{ margin: 0, fontSize: '14px', color: '#2E3847', lineHeight: 1.55 }}>
                   Found a factual mistake, wrong citation, or misstated holding in{' '}
                   <strong>{caseTitle || caseSlug}</strong>? Notify the Pleadings Legal Team directly.
                 </p>
@@ -198,7 +197,9 @@ export function ReportErrorButton({ caseSlug, caseTitle }: ReportErrorButtonProp
                       width: '100%',
                       padding: '10px 12px',
                       border: '1px solid var(--line)',
-                      borderRadius: '4px',
+                      borderRadius: '6px',
+                      background: 'var(--bg)',
+                      color: 'var(--ink)',
                       font: 'inherit',
                       fontSize: '14px',
                       resize: 'vertical',
@@ -223,7 +224,9 @@ export function ReportErrorButton({ caseSlug, caseTitle }: ReportErrorButtonProp
                       width: '100%',
                       padding: '10px 12px',
                       border: '1px solid var(--line)',
-                      borderRadius: '4px',
+                      borderRadius: '6px',
+                      background: 'var(--bg)',
+                      color: 'var(--ink)',
                       font: 'inherit',
                       fontSize: '14px',
                     }}

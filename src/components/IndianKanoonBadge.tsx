@@ -3,6 +3,7 @@ import React from 'react';
 interface IndianKanoonBadgeProps {
   label?: string;
   compact?: boolean;
+  cornerSmall?: boolean;
 }
 
 /**
@@ -12,7 +13,43 @@ interface IndianKanoonBadgeProps {
 export default function IndianKanoonBadge({
   label = 'Judgment data retrieved via',
   compact = false,
+  cornerSmall = false,
 }: IndianKanoonBadgeProps) {
+  if (cornerSmall) {
+    return (
+      <a
+        href="https://indiankanoon.org"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Powered by Indian Kanoon (opens in new tab)"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: '4px 8px',
+          borderRadius: '6px',
+          background: '#fffdf8',
+          border: '1px solid #dfd5c1',
+          flexShrink: 0,
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/ik/ikanoon_powered_desktop.png"
+          alt="powered by IKanoon"
+          className="ik-logo-desktop"
+          style={{ height: '22px', width: 'auto', maxWidth: 'none' }}
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/ik/ikanoon_powered_mobile.png"
+          alt="powered by IKanoon"
+          className="ik-logo-mobile"
+          style={{ height: '22px', width: 'auto', maxWidth: 'none' }}
+        />
+      </a>
+    );
+  }
+
   return (
     <div
       style={{

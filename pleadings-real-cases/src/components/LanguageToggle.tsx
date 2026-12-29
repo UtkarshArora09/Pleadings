@@ -24,6 +24,7 @@ export default function LanguageToggle({ compact = false }: LanguageToggleProps)
       >
         EN
       </button>
+      <span className="lang-sep" aria-hidden="true" />
       <button
         type="button"
         className={`lang-btn ${lang === 'hi' ? 'on' : ''}`}

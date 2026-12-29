@@ -35,6 +35,7 @@ export interface CaseRecord {
   d: string;                  // Judgment date (e.g. 24 August 2017)
   n: string;                  // Citation & case number (e.g. (2017) 10 SCC 1)
   b: string;                  // Bench
+  court?: string;             // Separate court name when available (e.g. Delhi High Court)
   o: string;                  // Outcome / Verdict at a glance (e.g. Right to privacy held fundamental)
   l: string;                  // Provisions applied (e.g. Article 21 and Part III)
   p?: number;                 // Rank / Priority

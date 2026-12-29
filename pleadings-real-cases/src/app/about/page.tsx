@@ -1,5 +1,6 @@
 import React from 'react';
 import IndianKanoonBadge from '../../components/IndianKanoonBadge';
+import KickerRosette from '../../components/KickerRosette';
 
 export const metadata = {
   title: 'About Take by Pleadings — Indian law, made clear.',
@@ -13,7 +14,11 @@ export const metadata = {
 export default function AboutPage() {
   return (
     <div className="wrap pg">
-      <div className="kick">About Take by Pleadings</div>
+      <div className="kick">
+        <KickerRosette />
+        <span>About Take by Pleadings</span>
+        <KickerRosette />
+      </div>
       <h1>Indian law, made clear.</h1>
       <p className="lead">
         The law shapes ordinary life. Yet most people never get to read it in words they can follow.

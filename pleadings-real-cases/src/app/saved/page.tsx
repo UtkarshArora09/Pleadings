@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { CaseRecord } from '../../lib/types.ts';
 import CaseCard from '../../components/CaseCard.tsx';
+import KickerRosette from '../../components/KickerRosette.tsx';
 
 export default function SavedPage() {
   const [savedCases, setSavedCases] = useState<CaseRecord[]>([]);
@@ -84,7 +85,11 @@ export default function SavedPage() {
 
   return (
     <div className="wrap pg">
-      <div className="kick">Your library</div>
+      <div className="kick">
+        <KickerRosette />
+        <span>Your library</span>
+        <KickerRosette />
+      </div>
       <h1>Saved cases</h1>
       <p className="lead">Cases you&apos;ve bookmarked for later reading.</p>
 

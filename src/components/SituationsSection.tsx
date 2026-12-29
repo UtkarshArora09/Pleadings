@@ -21,7 +21,7 @@ export default function SituationsSection() {
               {ui.exploreBySituationLead}
             </p>
           </div>
-          <Link href="/explore">{ui.allCases}</Link>
+          <Link href="/explore">{ui.allCases} →</Link>
         </div>
 
         <div className="topic-grid" role="list" aria-label={ui.everydayTopicsLabel}>
@@ -55,7 +55,7 @@ export default function SituationsSection() {
                 : 'Browse landmark judgments organised by area of Indian law.'}
             </p>
           </div>
-          <Link href="/explore">{ui.allCases}</Link>
+          <Link href="/explore">{ui.allCases} →</Link>
         </div>
 
         <div className="topic-grid" role="list" aria-label={ui.exploreByCategory}>

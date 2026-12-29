@@ -16,7 +16,7 @@ export default function HomeLowerSections() {
       <section className="s" aria-label={lang === 'hi' ? 'सामान्य कानूनी सवाल' : 'Common legal questions'}>
         <div className="sh">
           <h2>{lang === 'hi' ? 'अक्सर पूछे जाने वाले कानूनी सवाल' : 'Common legal questions'}</h2>
-          <Link href="/explore">{ui.allCases}</Link>
+          <Link href="/explore">{ui.allCases} →</Link>
         </div>
         <div>
           {SITUATION_QUESTIONS.map((item) => (

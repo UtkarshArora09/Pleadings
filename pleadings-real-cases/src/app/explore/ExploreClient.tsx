@@ -10,6 +10,7 @@ import { useLanguage } from '../../components/LanguageContext';
 import { UI_COPY, translateCategory } from '../../lib/hindiDictionary';
 import CaseCard from '../../components/CaseCard.tsx';
 import IndianKanoonBadge from '../../components/IndianKanoonBadge.tsx';
+import KickerRosette from '../../components/KickerRosette.tsx';
 
 interface ExploreClientProps {
   cases: CaseRecord[];
@@ -109,7 +110,11 @@ export default function ExploreClient({ cases }: ExploreClientProps) {
 
   return (
     <div className="wrap pg">
-      <div className="kick">{lang === 'hi' ? 'लाइब्रेरी' : 'The library'}</div>
+      <div className="kick">
+        <KickerRosette />
+        <span>{lang === 'hi' ? 'लाइब्रेरी' : 'The library'}</span>
+        <KickerRosette />
+      </div>
       <h1>{ui.exploreCases}</h1>
       <p className="lead">
         {lang === 'hi'

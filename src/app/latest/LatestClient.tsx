@@ -7,6 +7,7 @@ import { filterLatest24hCases, formatTimeRemaining24h } from '../../lib/latest24
 import { useLanguage } from '../../components/LanguageContext';
 import { UI_COPY } from '../../lib/hindiDictionary';
 import CaseCard from '../../components/CaseCard.tsx';
+import KickerRosette from '../../components/KickerRosette.tsx';
 
 interface LatestClientProps {
   cases: CaseRecord[];
@@ -30,7 +31,11 @@ export default function LatestClient({ cases, initialNowMs }: LatestClientProps)
 
   return (
     <div className="wrap pg">
-      <div className="kick">{ui.latest24Kick}</div>
+      <div className="kick">
+        <KickerRosette />
+        <span>{ui.latest24Kick}</span>
+        <KickerRosette />
+      </div>
       <h1>{ui.latest24Title}</h1>
       <p className="lead">{ui.latest24Lead}</p>
 

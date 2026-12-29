@@ -19,7 +19,7 @@ export default function LatestCasesSection({ latest }: LatestCasesSectionProps) 
     <section className="s">
       <div className="sh">
         <h2>{ui.latestCases}</h2>
-        <Link href="/explore">{ui.allCases}</Link>
+        <Link href="/explore">{ui.allCases} →</Link>
       </div>
       <div className="list g">
         {latest.map((c) => (

@@ -92,23 +92,51 @@ function FeaturedSlide({
           transition: 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
-        <div
+        {/* Architectural notched inner gold corner frame */}
+        <div className="feat-frame" aria-hidden="true">
+          <span className="feat-corner tl" />
+          <span className="feat-corner tr" />
+          <span className="feat-corner bl" />
+          <span className="feat-corner br" />
+        </div>
+
+        <span
+          className="yr"
+          aria-hidden="true"
           style={{
+            opacity: phase === 'fading' ? 0 : 1,
+            transition: 'opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          {active.y}
+        </span>
+
+        {/* 3D engraved antique brass Scales of Justice illustration */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/scales-3d.jpg"
+          alt=""
+          aria-hidden="true"
+          className="feat-scales"
+        />
+
+        <div
+          className="feat-body"
+          style={{
+            position: 'relative',
+            zIndex: 2,
             opacity: phase === 'fading' ? 0 : 1,
             transform: phase === 'fading' ? 'translateY(6px)' : 'translateY(0)',
             transition: 'opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          <span className="yr" aria-hidden="true">
-            {active.y}
-          </span>
-          <div className="kick">{ui.featuredCase}</div>
+          <span className="feat-badge">{ui.featuredCase}</span>
           <h2>{translated.t}</h2>
           <p>{translated.sum}</p>
           <div className="meta" style={{ textTransform: 'none' }}>
             {translated.b || ui.supremeCourt} · {active.y} · {translateCategory(active.c, lang)} · {readTime} {ui.minRead}
           </div>
-          <span className="rd">{ui.readTheCase}</span>
+          <span className="rd">{ui.readTheCase} →</span>
         </div>
       </Link>
 
@@ -118,8 +146,8 @@ function FeaturedSlide({
           aria-label="Featured case slides"
           style={{
             position: 'absolute',
-            right: '22px',
-            bottom: '20px',
+            right: '28px',
+            top: '26px',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
@@ -144,7 +172,7 @@ function FeaturedSlide({
                 border: 'none',
                 padding: 0,
                 cursor: 'pointer',
-                backgroundColor: idx === activeIndex ? 'var(--acc)' : 'rgba(255, 255, 255, 0.28)',
+                backgroundColor: idx === activeIndex ? 'var(--gold)' : 'rgba(240, 217, 166, 0.28)',
                 transition: 'width 0.35s ease, background-color 0.35s ease',
               }}
             />

@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       'Take by Pleadings (by parent company Pleadings) turns real Indian court judgments into plain-language explanations, so you can understand what the law says, and why, in minutes.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#111110',
+    background_color: '#FAF7F0',
+    theme_color: '#132238',
     icons: [
       {
         src: '/favicon-48.png?v=3',
